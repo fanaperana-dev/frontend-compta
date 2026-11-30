@@ -820,19 +820,20 @@ export default function FacturesFournisseurs() {
                             🏷️
                           </button>
                         )}
-                        {/* Statut de conformité : vert = conforme (par défaut), orange = non conforme (hors calcul de l'impôt) */}
+                        {/* Conformité (icône seule, texte au survol) : 🛡️ vert = conforme (par défaut) ; 🚩 orange = non conforme, hors calcul de l'impôt */}
                         {f.statut !== 'ANNULEE' && (
                           <button
-                            style={{ ...styles.boutonSecondaire, padding: '4px 8px', fontSize: '11px', fontWeight: 'bold',
+                            style={{ ...styles.boutonSecondaire, padding: '4px 8px',
                               color: f.non_conforme ? '#e65100' : '#2e7d32',
                               borderColor: f.non_conforme ? '#e65100' : '#2e7d32',
                               background: f.non_conforme ? '#fff3e0' : '#e8f5e9' }}
                             onClick={() => basculerNonConforme(f)}
+                            aria-label={f.non_conforme ? 'Facture non conforme' : 'Facture conforme'}
                             title={f.non_conforme
                               ? 'Facture NON conforme (hors calcul de l\'impôt) : cliquer pour la rendre conforme'
                               : 'Facture conforme (prise en compte dans l\'impôt) : cliquer pour la marquer non conforme'}
                           >
-                            {f.non_conforme ? '✗ Non conforme' : '✓ Conforme'}
+                            {f.non_conforme ? '🚩' : '🛡️'}
                           </button>
                         )}
                         {/* Voir scan */}
