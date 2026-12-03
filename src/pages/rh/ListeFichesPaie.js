@@ -355,10 +355,7 @@ const COMPTES_NOTES_FRAIS = [
   ['625', '625 - Déplacements, missions et réceptions'],
   ['624', '624 - Transports de biens et du personnel'],
   ['626', '626 - Frais postaux et de télécommunications'],
-  ['606', '606 - Achats non stockés (fournitures, carburant…)'],
-  ['623', '623 - Publicité et relations publiques'],
-  ['618', '618 - Services extérieurs divers'],
-  ['658', '658 - Autres charges de gestion courante']
+  ['606', '606 - Achats non stockés (fournitures, carburant…)']
 ];
 
 function LigneNotesFrais({ valeur, motif, compte, onChange }) {
