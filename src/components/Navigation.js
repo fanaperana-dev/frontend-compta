@@ -18,6 +18,7 @@ export const menuItems = [
   { path: '/comptabilite/resultat-fonction', icon: '🧮', label: 'Résultat par fonction', module: 'comptabilite' },
   { path: '/comptabilite/flux-tresorerie', icon: '💹', label: 'Flux de trésorerie', module: 'comptabilite' },
   { path: '/comptabilite/bilan', icon: '⚖️', label: 'Bilan', module: 'comptabilite' },
+  { path: '/comptabilite/regularisations', icon: '🗓️', label: 'Régularisations de fin d\'année', module: 'comptabilite' },
   { path: '/comptabilite/grand-livre', icon: '📒', label: 'Grand Livre', module: 'comptabilite' },
   { path: '/comptabilite/tva', icon: '🧾', label: 'Déclaration de TVA', module: 'comptabilite', tva: true },
   { path: '/profil', icon: '⚙️', label: 'Mon profil', module: null, proprietaire: true },

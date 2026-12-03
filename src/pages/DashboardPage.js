@@ -26,6 +26,12 @@ const moisListe = ['Janvier','Février','Mars','Avril','Mai','Juin',
 //  - assujettie à la TVA      → impôt sur les revenus (IR), IRSA tous les mois
 // regime : 'TOUS' (toutes les entreprises), 'SYNTHETIQUE' ou 'REEL'
 export const alertesFiscales = [
+  { regime: 'TOUS', code: 'REGUL_FIN_ANNEE', debut: { mois: 10, jour: 15 }, fin: { mois: 11, jour: 31 },
+    message: "Fin d'année : pense aux régularisations (charges constatées d'avance, charges à payer, produits constatés d'avance) avant la clôture — menu Régularisations de fin d'année",
+    couleur: '#6a1b9a', icone: '🗓️' },
+  { regime: 'TOUS', code: 'REGUL_DEBUT_ANNEE', debut: { mois: 0, jour: 1 }, fin: { mois: 2, jour: 31 },
+    message: "Préparation des états financiers : vérifie les régularisations de l'exercice écoulé (charges à payer, produits à recevoir…) avant de le clôturer — menu Régularisations de fin d'année",
+    couleur: '#6a1b9a', icone: '🗓️' },
   { regime: 'TOUS', code: 'CNAPS_T1', debut: { mois: 3, jour: 1 }, fin: { mois: 3, jour: 30 },
     message: 'Déclaration 1er trimestre CNAPS, FMFP, OSTIE à faire avant le 30 avril',
     couleur: '#1565c0', icone: '🏦' },

@@ -36,6 +36,7 @@ import ComptabiliteResultatPage from './pages/ComptabiliteResultatPage';
 import BilanPage from './pages/BilanPage';
 import GrandLivrePage from './pages/GrandLivrePage';
 import DeclarationTvaPage from './pages/DeclarationTvaPage';
+import RegularisationsPage from './pages/RegularisationsPage';
 import ChangementMotDePasse from './pages/ChangementMotDePasse';
 import { menuItems } from './components/Navigation';
 import ComptabiliteResultatFonctionPage from './pages/ComptabiliteResultatFonctionPage';
@@ -196,6 +197,13 @@ function App() {
             <RouteProtegee>
               <ModuleProtege module="comptabilite">
                 <DeclarationTvaPage />
+              </ModuleProtege>
+            </RouteProtegee>
+          } />
+          <Route path="/comptabilite/regularisations" element={
+            <RouteProtegee>
+              <ModuleProtege module="comptabilite">
+                <RegularisationsPage />
               </ModuleProtege>
             </RouteProtegee>
           } />
