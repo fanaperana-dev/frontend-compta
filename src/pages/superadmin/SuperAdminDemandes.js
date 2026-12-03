@@ -136,6 +136,7 @@ export default function SuperAdminDemandes() {
               <div><strong>NIF :</strong> {demandeSelectionnee.nif || '—'}</div>
               <div><strong>STAT :</strong> {demandeSelectionnee.stat || '—'}</div>
               <div><strong>Forfait :</strong> {demandeSelectionnee.forfait_souhaite}</div>
+              {demandeSelectionnee.code_apporteur && <div><strong>Code apporteur :</strong> {demandeSelectionnee.code_apporteur}</div>}
               <div><strong>Activité :</strong> {demandeSelectionnee.activite} — <strong>Secteur :</strong> {libelleSecteur(demandeSelectionnee.secteur_activite) || '—'}</div>
               <div><strong>Préfixe factures :</strong> {demandeSelectionnee.prefixe_facture}</div>
               <div><strong>Organisme santé :</strong> {demandeSelectionnee.nom_organisme_sante}</div>
@@ -264,7 +265,7 @@ export default function SuperAdminDemandes() {
                     </span>
                   </div>
                   <div style={{ fontSize: '12px', color: '#666', marginTop: '5px' }}>
-                    {d.email} • {d.telephone} • {d.ville} • Forfait : {d.forfait_souhaite}
+                    {d.email} • {d.telephone} • {d.ville} • Forfait : {d.forfait_souhaite}{d.code_apporteur ? ` • Apporteur : ${d.code_apporteur}` : ''}
                   </div>
                   <div style={{ fontSize: '11px', color: '#999', marginTop: '3px' }}>
                     {new Date(d.date_creation).toLocaleDateString('fr-FR')} à{' '}

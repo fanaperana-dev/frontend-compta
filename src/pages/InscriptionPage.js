@@ -141,7 +141,9 @@ export default function InscriptionPage() {
     couleur_secondaire: '#2e7d32',
     police_ecriture: 'Arial',
     // Forfait
-    forfait_souhaite: 'Business'
+    forfait_souhaite: 'Business',
+    // Apporteur d'affaires (facultatif)
+    code_apporteur: ''
   });
 
   const [fichiers, setFichiers] = useState({
@@ -557,6 +559,13 @@ export default function InscriptionPage() {
                   )}
                 </div>
               ))}
+            </div>
+
+            <div style={{ marginTop: '20px' }}>
+              <label style={styles.label}>Code apporteur (facultatif)</label>
+              <input style={styles.input} value={form.code_apporteur} maxLength={40}
+                onChange={e => setForm({ ...form, code_apporteur: e.target.value })}
+                placeholder="Si une personne vous a recommandé Arivotek, saisissez son code" />
             </div>
 
             <div style={{ background: '#fff3e0', borderRadius: '8px', padding: '12px',
