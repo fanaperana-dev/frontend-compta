@@ -350,6 +350,38 @@ function FormulaireMasse({ salaries, onSave, onCancel }) {
 // Composant création fiche unique
 // Régulation : montant + sens (ajout / retenue) + motif affiché sur la fiche de paie.
 // La valeur stockée est signée : positive = ajoutée, négative = retirée.
+// Comptes de charge proposés pour les notes de frais remboursées (compte comptable utilisé dans les états financiers)
+const COMPTES_NOTES_FRAIS = [
+  ['625', '625 - Déplacements, missions et réceptions'],
+  ['624', '624 - Transports de biens et du personnel'],
+  ['626', '626 - Frais postaux et de télécommunications'],
+  ['606', '606 - Achats non stockés (fournitures, carburant…)'],
+  ['623', '623 - Publicité et relations publiques'],
+  ['618', '618 - Services extérieurs divers'],
+  ['658', '658 - Autres charges de gestion courante']
+];
+
+function LigneNotesFrais({ valeur, motif, compte, onChange }) {
+  return (
+    <div style={{ gridColumn: 'span 2', border: '1px solid #e0e0e0', borderRadius: '8px', padding: '10px' }}>
+      <label style={styles.label}>Notes de frais remboursées</label>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr 2fr', gap: '8px' }}>
+        <input style={styles.input} type="number" min="0" placeholder="Montant (Ar)" value={valeur || ''}
+          onChange={e => onChange({ notes_frais: Math.max(0, Number(e.target.value) || 0) })} />
+        <input style={styles.input} type="text" maxLength={120} placeholder="Motif (ex. mission Toamasina, carburant)"
+          value={motif} onChange={e => onChange({ notes_frais_motif: e.target.value })} />
+        <select style={styles.input} value={compte} onChange={e => onChange({ notes_frais_compte: e.target.value })}>
+          {COMPTES_NOTES_FRAIS.map(([code, libelle]) => <option key={code} value={code}>{libelle}</option>)}
+        </select>
+      </div>
+      <span style={{ fontSize: '11px', color: '#888' }}>
+        Ajoutées au net à payer, hors brut : ni CNaPS, ni OSTIE, ni IRSA. Comptabilisées dans le compte choisi, pas dans les salaires.
+        À réserver aux frais justifiés par des pièces.
+      </span>
+    </div>
+  );
+}
+
 function LigneRegulation({ titre, aide, valeur, motif, onChange }) {
   const [sens, setSens] = useState(Number(valeur) < 0 ? '-' : '+');
   const montant = Math.abs(Number(valeur) || 0);
@@ -410,6 +442,9 @@ function FormulaireUnique({ salaries, cadre = false, onSave, onCancel, ficheInit
     regulation_brute_motif: '',
     regulation_nette: 0,
     regulation_nette_motif: '',
+    notes_frais: 0,
+    notes_frais_motif: '',
+    notes_frais_compte: '625',
     indemnite_logement: 0,
     indemnite_carburant: 0,
     indemnite_ecolage: 0,
@@ -449,6 +484,9 @@ function FormulaireUnique({ salaries, cadre = false, onSave, onCancel, ficheInit
       regulation_nette: (Number(ficheInitiale.regulation_nette) || 0)
         + (Number(ficheInitiale.regulation_positive) || 0) - (Number(ficheInitiale.regulation_negative) || 0),
       regulation_nette_motif: ficheInitiale.regulation_nette_motif || '',
+      notes_frais: Number(ficheInitiale.notes_frais) || 0,
+      notes_frais_motif: ficheInitiale.notes_frais_motif || '',
+      notes_frais_compte: ficheInitiale.notes_frais_compte || '625',
       indemnite_logement: Number(ficheInitiale.indemnite_logement) || 0,
       indemnite_carburant: Number(ficheInitiale.indemnite_carburant) || 0,
       indemnite_ecolage: Number(ficheInitiale.indemnite_ecolage) || 0,
@@ -730,6 +768,8 @@ function FormulaireUnique({ salaries, cadre = false, onSave, onCancel, ficheInit
                 aide="Ajoutée ou retirée du net à payer, sans effet sur les cotisations ni l'IRSA."
                 valeur={form.regulation_nette} motif={form.regulation_nette_motif}
                 onChange={(v, m) => setForm({ ...form, regulation_nette: v, regulation_nette_motif: m })} />
+              <LigneNotesFrais valeur={form.notes_frais} motif={form.notes_frais_motif} compte={form.notes_frais_compte}
+                onChange={(champs) => setForm({ ...form, ...champs })} />
 
               {/* Indemnités cadres : uniquement pour un cadre (pas pour la fiche individuelle d'un salarié non cadre) */}
               {(cadre || salarieSelectionne?.est_cadre) && (
