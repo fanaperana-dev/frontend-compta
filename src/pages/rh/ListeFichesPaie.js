@@ -1,6 +1,7 @@
 import { formater2Decimales } from '../../utils/excel2Decimales';
 import React, { useState, useEffect } from 'react';
 import { toast } from 'react-toastify';
+import { repartirParSemaines, heuresExonereesIrsa, HS_MAX_PAR_SEMAINE } from '../../utils/heuresSup';
 import { useAuth } from '../../context/AuthContext';
 const API_URL = process.env.REACT_APP_API_URL?.replace('/api', '') || 'http://localhost:5000';
 
@@ -378,6 +379,8 @@ function FormulaireUnique({ salaries, cadre = false, onSave, onCancel, ficheInit
   const { entreprise } = useAuth();
   const modeEdition = !!ficheInitiale;
   const [retenues, setRetenues] = useState({});
+  // Heures sup par semaine (facultatif) : répartition automatique entre 130 % et 150 %
+  const [semainesHs, setSemainesHs] = useState(['', '', '', '', '']);
   const [soldeSuggere, setSoldeSuggere] = useState(null); // solde restant de la fiche du mois précédent
   const anneeActuelle = new Date().getFullYear();
   const [enCours, setEnCours] = useState(false);
@@ -664,6 +667,36 @@ function FormulaireUnique({ salaries, cadre = false, onSave, onCancel, ficheInit
                     setForm({ ...form, nb_jours_conge: conge, nb_jours_travailles: joursTravailles(jMois, conge, form.nb_jours_absence, form.nb_jours_absence_justifiee) });
                   }} />
               </div>
+              <div style={{ gridColumn: '1 / -1', background: '#f5fafb', border: '1px solid #cfe3e6', borderRadius: '8px', padding: '10px 12px' }}>
+                <label style={styles.label}>Heures supplémentaires par semaine (facultatif)</label>
+                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'flex-end' }}>
+                  {semainesHs.map((v, i) => (
+                    <div key={i} style={{ width: '84px' }}>
+                      <div style={{ fontSize: '11px', color: Number(v) > HS_MAX_PAR_SEMAINE ? '#c62828' : '#666' }}>Semaine {i + 1}</div>
+                      <input style={{ ...styles.input, borderColor: Number(v) > HS_MAX_PAR_SEMAINE ? '#c62828' : undefined }}
+                        type="number" min="0" step="0.5" value={v} placeholder="0"
+                        onChange={e => {
+                          const nouvelles = semainesHs.map((x, j) => (j === i ? e.target.value : x));
+                          setSemainesHs(nouvelles);
+                          const r = repartirParSemaines(nouvelles);
+                          setForm({ ...form, nb_heures_sup_130: r.h130, nb_heures_sup_150: r.h150 });
+                        }} />
+                    </div>
+                  ))}
+                </div>
+                {repartirParSemaines(semainesHs).semainesInterdites.length > 0 && (
+                  <div style={{ color: '#c62828', fontSize: '12px', marginTop: '6px' }}>
+                    Semaine {repartirParSemaines(semainesHs).semainesInterdites.join(', ')} : plus de {HS_MAX_PAR_SEMAINE} h supplémentaires, non autorisé.
+                  </div>
+                )}
+                <div style={{ fontSize: '11px', color: '#666', marginTop: '6px' }}>
+                  De la 1re à la 8e heure de la semaine : +30 %. De la 9e à la 20e : +50 %. Au-delà de {HS_MAX_PAR_SEMAINE} h par semaine : non autorisé.
+                  Les cases 130 % et 150 % ci-dessous se remplissent seules ; tu peux aussi les saisir directement.
+                  Les {20} premières heures sup du mois ne sont pas imposables à l'IRSA
+                  {heuresExonereesIrsa(form.nb_heures_sup_130, form.nb_heures_sup_150) > 0
+                    ? ` (ici : ${heuresExonereesIrsa(form.nb_heures_sup_130, form.nb_heures_sup_150)} h exonérées).` : '.'}
+                </div>
+              </div>
               <div>
                 <label style={styles.label}>H.sup 130% (nb heures)</label>
                 <input style={styles.input} type="number" step="0.5" value={form.nb_heures_sup_130}
@@ -755,6 +788,11 @@ function FormulaireUnique({ salaries, cadre = false, onSave, onCancel, ficheInit
             style={{ ...styles.boutonPrimaire, opacity: enCours ? 0.6 : 1 }}
             disabled={enCours}
             onClick={async () => {
+             const hs = repartirParSemaines(semainesHs);
+             if (hs.semainesInterdites.length > 0) {
+               toast.error(`Semaine ${hs.semainesInterdites.join(', ')} : plus de ${HS_MAX_PAR_SEMAINE} h supplémentaires, non autorisé.`);
+               return;
+             }
              setEnCours(true);
              await onSave(form);
              setEnCours(false);
