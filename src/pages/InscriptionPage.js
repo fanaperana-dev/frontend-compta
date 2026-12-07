@@ -143,7 +143,8 @@ export default function InscriptionPage() {
     // Forfait
     forfait_souhaite: 'Business',
     // Apporteur d'affaires (facultatif)
-    code_apporteur: ''
+    code_apporteur: '',
+    production_en_sus: false
   });
 
   const [fichiers, setFichiers] = useState({
@@ -539,7 +540,7 @@ export default function InscriptionPage() {
             <div style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
               {forfaits.map(f => (
                 <div key={f.nom}
-                  onClick={() => setForm({ ...form, forfait_souhaite: f.nom })}
+                  onClick={() => setForm({ ...form, forfait_souhaite: f.nom, production_en_sus: false })}
                   style={{
                     border: form.forfait_souhaite === f.nom
                       ? '2px solid #004d5a' : '2px solid #e0e0e0',
@@ -560,6 +561,22 @@ export default function InscriptionPage() {
                 </div>
               ))}
             </div>
+
+            {(() => {
+              // La case n'a de sens que si le forfait choisi n'inclut pas déjà la production
+              const choisi = forfaits.find(f => f.nom === form.forfait_souhaite);
+              const inclut = Array.isArray(choisi?.modules_actifs)
+                ? choisi.modules_actifs.includes('production')
+                : form.forfait_souhaite === 'Pro';
+              if (inclut) return null;
+              return (
+                <label style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '20px', fontSize: '13px', cursor: 'pointer' }}>
+                  <input type="checkbox" checked={!!form.production_en_sus}
+                    onChange={e => setForm({ ...form, production_en_sus: e.target.checked })} />
+                  Ajouter le module Production en supplément de ma formule
+                </label>
+              );
+            })()}
 
             <div style={{ marginTop: '20px' }}>
               <label style={styles.label}>Code apporteur (facultatif)</label>
