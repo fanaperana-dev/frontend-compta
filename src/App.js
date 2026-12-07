@@ -16,6 +16,7 @@ import RHPage from './pages/RHPage';
 import StocksPage from './pages/StocksPage';
 import ProductionPage from './pages/ProductionPage';
 import ImmobilisationsPage from './pages/ImmobilisationsPage';
+import CrmPage from './pages/CrmPage';
 import JournalPage from './pages/JournalPage';
 import DashboardPage from './pages/DashboardPage';
 import ModuleProtege from './components/ModuleProtege';
@@ -112,6 +113,13 @@ function App() {
             <RouteProtegee>
               <ModuleProtege module="paiements">
                 <TiersPage />
+              </ModuleProtege>
+            </RouteProtegee>
+          } />
+          <Route path="/crm" element={
+            <RouteProtegee>
+              <ModuleProtege module="crm">
+                <CrmPage />
               </ModuleProtege>
             </RouteProtegee>
           } />

@@ -39,6 +39,7 @@ const styles = {
 const tousLesModules = [
   { key: 'dashboard', label: '📊 Dashboard' },
   { key: 'clients', label: '👥 Clients' },
+  { key: 'crm', label: '🎯 CRM (suivi des prospects)' },
   { key: 'factures', label: '🧾 Factures clients' },
   { key: 'fournisseurs', label: '🏭 Fournisseurs' },
   { key: 'paiements', label: '💰 Paiements (Tiers)' },

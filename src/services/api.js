@@ -240,6 +240,15 @@ export const stockService = {
   getValorisation: (article_id) => api.get(`/stocks/valorisation-fifo/${article_id}`),
   entreeAchat: (data) => api.post('/stocks/entrees-achat', data)
 };
+export const crmService = {
+  getAll: (entreprise_id) => api.get(`/crm/${entreprise_id}`),
+  creer: (data) => api.post('/crm', data),
+  modifier: (id, data) => api.put(`/crm/${id}`, data),
+  supprimer: (id) => api.delete(`/crm/${id}`),
+  getActivites: (id) => api.get(`/crm/${id}/activites`),
+  ajouterActivite: (id, data) => api.post(`/crm/${id}/activites`, data),
+  supprimerActivite: (activite_id) => api.delete(`/crm/activites/${activite_id}`)
+};
 export const immobilisationService = {
   getAll: (entreprise_id) => api.get(`/immobilisations/${entreprise_id}`),
   creer: (data) => api.post('/immobilisations', data),

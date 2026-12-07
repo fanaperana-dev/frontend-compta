@@ -6,6 +6,7 @@ import ArivotekIcon from './ArivotekIcon';
 export const menuItems = [
   { path: '/dashboard', icon: '📈', label: 'Dashboard', module: 'dashboard' },
   { path: '/clients', icon: '🧑‍💼', label: 'Clients', module: 'factures' },
+  { path: '/crm', icon: '🎯', label: 'CRM', module: 'crm' },
   { path: '/fournisseurs', icon: '🏢', label: 'Fournisseurs', module: 'fournisseurs' },
   { path: '/paiements', icon: '💵', label: 'Divers', module: 'factures' },
   { path: '/rh', icon: '🧑‍🤝‍🧑', label: 'Ressources Humaines', module: 'rh' },
