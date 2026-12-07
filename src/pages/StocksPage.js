@@ -775,6 +775,84 @@ export function FormulaireEntreeStock({ initial, articles = [], bandeau, onSave,
   );
 }
 
+// Arrêté de stock au 31/12 : photo figée du stock, utilisée par le bilan de l'exercice à la place du stock du jour.
+// À faire après la validation de l'inventaire et avant les premiers mouvements de l'année suivante (le serveur refuse sinon).
+function BlocArreteStock({ entreprise_id }) {
+  const anneeCourante = new Date().getFullYear();
+  const [arrets, setArrets] = useState([]);
+  const [annee, setAnnee] = useState(new Date().getMonth() === 11 && new Date().getDate() < 31 ? anneeCourante - 1 : (new Date().getMonth() === 11 ? anneeCourante : anneeCourante - 1));
+  const [enCours, setEnCours] = useState(false);
+
+  async function charger() {
+    try { const res = await stockService.getArretsStock(entreprise_id); setArrets(res.data.data || []); }
+    catch (err) { toast.error('Erreur chargement des arrêtés de stock.'); }
+  }
+  useEffect(() => { charger(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function agir(action) {
+    setEnCours(true);
+    try { const res = await action(); toast.success(res?.data?.message || 'Fait.'); await charger(); }
+    catch (err) { toast.error(err.response?.data?.message || 'Erreur.'); }
+    finally { setEnCours(false); }
+  }
+
+  const existant = arrets.find(a => a.annee === Number(annee));
+  const annees = [anneeCourante, anneeCourante - 1, anneeCourante - 2];
+  return (
+    <div style={{ marginTop: '24px', padding: '16px', border: '1px solid #b2dfdb', borderRadius: '8px', background: '#f1fafa' }}>
+      <h4 style={{ color: '#004d5a', margin: '0 0 6px 0' }}>🔒 Arrêté de stock au 31/12</h4>
+      <p style={{ fontSize: '13px', color: '#555', margin: '0 0 12px 0' }}>
+        Après avoir validé ton inventaire de fin d'année, « arrête » le stock : l'outil en garde une photo, et le bilan de l'exercice
+        utilise cette photo même si tu vends ou achètes en janvier. À faire avant les premiers mouvements de l'année suivante
+        (l'outil refuse s'il en existe déjà).
+      </p>
+      <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
+        <label style={{ fontSize: '13px' }}>Exercice&nbsp;
+          <select value={annee} onChange={e => setAnnee(Number(e.target.value))} style={{ padding: '6px', borderRadius: '6px', border: '1px solid #ccc' }}>
+            {annees.map(a => <option key={a} value={a}>{a}</option>)}
+          </select>
+        </label>
+        <button disabled={enCours}
+          onClick={() => { if (window.confirm(`${existant ? 'Refaire' : 'Faire'} l'arrêté du stock au 31/12/${annee} ? Le bilan ${annee} utilisera le stock actuel de l'outil.`)) agir(() => stockService.arreterStock({ entreprise_id, annee })); }}
+          style={{ padding: '8px 16px', background: '#00838f', color: 'white', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: 'bold' }}>
+          {existant ? '🔄 Refaire l\'arrêté' : '🔒 Arrêter le stock'}
+        </button>
+      </div>
+      {arrets.length > 0 && (
+        <table style={{ width: '100%', borderCollapse: 'collapse', marginTop: '14px' }}>
+          <thead>
+            <tr style={{ background: '#e0f2f1' }}>
+              {['Exercice', 'Fait le', 'Articles', 'Valeur du stock', ''].map(h => (
+                <th key={h} style={{ padding: '8px 10px', textAlign: 'left', fontSize: '12px', color: '#555' }}>{h}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {arrets.map(a => (
+              <tr key={a.id} style={{ borderBottom: '1px solid #e0e0e0' }}>
+                <td style={{ padding: '8px 10px', fontSize: '12px', fontWeight: 'bold' }}>31/12/{a.annee}</td>
+                <td style={{ padding: '8px 10px', fontSize: '12px' }}>{new Date(a.date_arret).toLocaleDateString('fr-FR')}</td>
+                <td style={{ padding: '8px 10px', fontSize: '12px' }}>{a.nb_articles}</td>
+                <td style={{ padding: '8px 10px', fontSize: '12px' }}>
+                  {Number(a.total_valeur).toLocaleString('fr-FR')} Ar
+                  <div style={{ fontSize: '11px', color: '#777' }}>{(a.par_compte || []).map(c => `${c.compte} : ${Number(c.valeur).toLocaleString('fr-FR')}`).join(' · ')}</div>
+                </td>
+                <td style={{ padding: '8px 10px', fontSize: '12px' }}>
+                  <button disabled={enCours}
+                    onClick={() => { if (window.confirm(`Supprimer l'arrêté ${a.annee} ? Le bilan ${a.annee} reprendra le stock du jour.`)) agir(() => stockService.supprimerArretStock(entreprise_id, a.id)); }}
+                    style={{ padding: '4px 10px', background: 'white', color: '#c62828', border: '1px solid #c62828', borderRadius: '6px', cursor: 'pointer' }}>
+                    Supprimer
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </div>
+  );
+}
+
 // Inventaire physique : on compte les articles, puis la validation régularise les écarts
 // (manquants → bon de sortie « Régularisation d'inventaire » ; surplus → entrée au coût moyen).
 function OngletInventaire({ entreprise_id, onChange }) {
@@ -954,6 +1032,8 @@ function OngletInventaire({ entreprise_id, onChange }) {
           </table>
         </div>
       )}
+
+      <BlocArreteStock entreprise_id={entreprise_id} />
     </div>
   );
 }
