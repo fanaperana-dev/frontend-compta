@@ -65,6 +65,7 @@ function FormulaireClient({ client, onSave, onCancel }) {
     ville: client?.ville || '',
     nif: client?.nif || '',
     stat: client?.stat || '',
+    numero_contrat: client?.numero_contrat || '',
     conditions_paiement: client?.conditions_paiement || '',
     delai_paiement: client?.delai_paiement || 30,
     montant_mensuel: client?.montant_mensuel || 0,
@@ -180,6 +181,16 @@ function FormulaireClient({ client, onSave, onCancel }) {
               value={form.stat}
               onChange={handleChange}
               placeholder="STAT"
+            />
+          </div>
+          <div>
+            <label style={styles.label}>N° de contrat (facultatif, imprimé sur la facture)</label>
+            <input
+              style={styles.input}
+              name="numero_contrat"
+              value={form.numero_contrat}
+              onChange={handleChange}
+              placeholder="Ex : CT-2026-014"
             />
           </div>
           <div>

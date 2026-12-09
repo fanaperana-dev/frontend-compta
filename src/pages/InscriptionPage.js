@@ -85,6 +85,14 @@ const LIBELLES_MODULES = {
 
 const polices = ['Arial', 'Times New Roman', 'Georgia', 'Verdana', 'Helvetica', 'Garamond', 'Trebuchet MS', 'Calibri'];
 
+// Code couleur saisi à la main : #RGB / #RRGGBB, avec ou sans « # » → « #rrggbb » ; sinon on garde la saisie (le serveur la contrôle aussi)
+const normaliserCouleur = (v) => {
+  const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(v || '').trim());
+  if (!m) return v;
+  const h = m[1].length === 3 ? m[1].split('').map(c => c + c).join('') : m[1];
+  return `#${h.toLowerCase()}`;
+};
+
 const couleursPredef = [
   { label: 'Bleu-vert', value: '#004d5a' },
   { label: 'Vert foncé', value: '#2e7d32' },
@@ -369,6 +377,7 @@ export default function InscriptionPage() {
                   <input style={{ ...styles.input, width: '120px' }}
                     value={form.couleur_primaire}
                     onChange={e => setForm({ ...form, couleur_primaire: e.target.value })}
+                    onBlur={e => setForm(f => ({ ...f, couleur_primaire: normaliserCouleur(e.target.value) }))}
                     placeholder="#004d5a" />
                   <span style={{ fontSize: '12px', color: '#666' }}>
                     Aperçu :
@@ -401,6 +410,7 @@ export default function InscriptionPage() {
                   <input style={{ ...styles.input, width: '120px' }}
                     value={form.couleur_secondaire}
                     onChange={e => setForm({ ...form, couleur_secondaire: e.target.value })}
+                    onBlur={e => setForm(f => ({ ...f, couleur_secondaire: normaliserCouleur(e.target.value) }))}
                     placeholder="#2e7d32" />
                   <span style={{ fontSize: '12px', color: '#666' }}>
                     Aperçu :
