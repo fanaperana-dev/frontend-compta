@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { tiersService, tiersListeService } from '../services/api';
 import useSoumission from '../hooks/useSoumission';
 import ModalClassementFacture from '../components/ModalClassementFacture';
+import { categoriesEtSousCategories } from '../utils/categoriesComptables';
 const API_URL = process.env.REACT_APP_API_URL?.replace('/api', '') || 'http://localhost:5000';
 const styles = {
   boutonPrimaire: {
@@ -264,7 +265,11 @@ const categoriesTiers = {
   '69 - Impôts sur les bénéfices': [
     '695 - Impôts sur les bénéfices basés sur le résultat des activités ordinaires',
     '698 - Autres impôts sur les résultats'
-  ]
+  ],
+
+  // Produits sans facture de vente (recette encaissée directement : produit financier, subvention, vente occasionnelle…)
+  // Mêmes comptes 70 à 78 que le classement des factures de vente
+  ...categoriesEtSousCategories
 };
 
 const depenses = [
@@ -479,6 +484,11 @@ function FormulaireFactureTiers({ facture, tiers, entreprise_id, onSave, onCance
     // une charge (classe 6) est toujours une dépense : on ne peut pas l'encaisser
     if (/^\s*6/.test(String(form.categorie || '')) && form.recette && !form.depense) {
       toast.error('Cette catégorie est une charge : choisissez le moyen de paiement dans « Dépenses », pas dans « Recettes ».');
+      return false;
+    }
+    // un produit (classe 7) est une recette : on ne peut pas le payer (sauf 709, rabais accordés, qui est un débit)
+    if (/^\s*7/.test(String(form.categorie || '')) && !/^\s*709\b/.test(String(form.sous_categorie || '')) && form.depense && !form.recette) {
+      toast.error('Cette catégorie est un produit : choisissez le moyen de réception dans « Recettes », pas dans « Dépenses ».');
       return false;
     }
     const n = naturesOperation.find(x => x.key === form.nature);
