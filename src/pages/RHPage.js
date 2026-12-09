@@ -4,6 +4,7 @@ import ListeFichesPaie from './rh/ListeFichesPaie';
 import OngletCotisation from './rh/OngletCotisation';
 import SoldeToutCompte from './rh/SoldeToutCompte';
 import OngletAvances from './rh/OngletAvances';
+import OngletNotesFrais from './rh/OngletNotesFrais';
 import OngletConges from './rh/OngletConges';
 import OngletAbsencesJustifiees from './rh/OngletAbsencesJustifiees';
 
@@ -18,6 +19,7 @@ export default function RHPage() {
     { id: 'cnaps', label: '🏦 CNAPS' },
     { id: 'ostie', label: '🏥 OSTIE' },
     { id: 'avances', label: '💸 Avances' },
+    { id: 'notesfrais', label: '🧾 Note de frais' },
     { id: 'conges', label: '🏖️ Congés' },
     { id: 'absences', label: '🩺 Absences justifiées' },
     { id: 'stc', label: '🚪 Solde tout compte' }
@@ -63,6 +65,7 @@ export default function RHPage() {
       {ongletActif === 'cnaps' && <OngletCotisation type="CNAPS" />}
       {ongletActif === 'ostie' && <OngletCotisation type="OSTIE" />}
       {ongletActif === 'avances' && <OngletAvances />}
+      {ongletActif === 'notesfrais' && <OngletNotesFrais />}
       {ongletActif === 'conges' && <OngletConges />}
       {ongletActif === 'absences' && <OngletAbsencesJustifiees />}
       {ongletActif === 'stc' && <SoldeToutCompte />}

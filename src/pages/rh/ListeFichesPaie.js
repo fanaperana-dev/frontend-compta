@@ -372,8 +372,7 @@ function LigneNotesFrais({ valeur, motif, compte, onChange }) {
         </select>
       </div>
       <span style={{ fontSize: '11px', color: '#888' }}>
-        Ajoutées au net à payer, hors brut : ni CNaPS, ni OSTIE, ni IRSA. Comptabilisées dans le compte choisi (625 par défaut), pas dans les salaires.
-        À réserver aux frais justifiés par des pièces.
+        Ancienne saisie, conservée sur cette fiche. Les nouvelles notes de frais se créent dans l'onglet RH « Note de frais ».
       </span>
     </div>
   );
@@ -765,8 +764,12 @@ function FormulaireUnique({ salaries, cadre = false, onSave, onCancel, ficheInit
                 aide="Ajoutée ou retirée du net à payer, sans effet sur les cotisations ni l'IRSA."
                 valeur={form.regulation_nette} motif={form.regulation_nette_motif}
                 onChange={(v, m) => setForm({ ...form, regulation_nette: v, regulation_nette_motif: m })} />
-              <LigneNotesFrais valeur={form.notes_frais} motif={form.notes_frais_motif} compte={form.notes_frais_compte}
-                onChange={(champs) => setForm({ ...form, ...champs })} />
+              {/* Les notes de frais se saisissent dans l'onglet « Note de frais ». Le champ reste visible seulement pour une
+                  ancienne fiche qui en contient déjà, pour ne pas les effacer à la modification. */}
+              {ficheInitiale && Number(ficheInitiale.notes_frais) > 0 && (
+                <LigneNotesFrais valeur={form.notes_frais} motif={form.notes_frais_motif} compte={form.notes_frais_compte}
+                  onChange={(champs) => setForm({ ...form, ...champs })} />
+              )}
 
               {/* Indemnités cadres : uniquement pour un cadre (pas pour la fiche individuelle d'un salarié non cadre) */}
               {(cadre || salarieSelectionne?.est_cadre) && (

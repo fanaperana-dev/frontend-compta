@@ -79,7 +79,7 @@ const styles = {
 // Sont saisies ailleurs : frais bancaires, impôts et taxes, pertes, amendes, charges financières, impôt sur les bénéfices
 // (onglet Divers) ; salaires et cotisations (module RH) ; dotations aux amortissements (module Immobilisations) ;
 // variation de stock (module Stocks).
-const categoriesDepenses = {
+export const categoriesDepenses = {
   '20 - Immobilisations incorporelles': [
     '203 - Frais de développement immobilisés',
     '204 - Logiciels informatiques et assimilés',
