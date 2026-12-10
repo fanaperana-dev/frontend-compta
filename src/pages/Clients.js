@@ -71,17 +71,20 @@ function FormulaireClient({ client, onSave, onCancel }) {
     montant_mensuel: client?.montant_mensuel || 0,
     remise_pourcent: client?.remise_pourcent || 0,
     actif: client?.actif || 'OUI',
-    lignes_facturation: Array.isArray(client?.lignes_facturation) ? client.lignes_facturation : []
+    lignes_facturation: Array.isArray(client?.lignes_facturation)
+      ? client.lignes_facturation.map(l => ({ description: l.description, quantite: l.quantite ?? 1, prix_unitaire: l.prix_unitaire ?? l.montant ?? '' }))
+      : []
   });
 
   // Lignes de facturation (facture en masse) : quand il y en a, le montant mensuel est leur total
   const lignes = form.lignes_facturation;
-  const totalLignes = lignes.reduce((t, l) => t + (Number(l.montant) > 0 ? Number(l.montant) : 0), 0);
-  const avecLignes = lignes.some(l => Number(l.montant) > 0);
+  const totalLigne = l => (Number(l.quantite) > 0 && Number(l.prix_unitaire) > 0 ? Number(l.quantite) * Number(l.prix_unitaire) : 0);
+  const totalLignes = lignes.reduce((t, l) => t + totalLigne(l), 0);
+  const avecLignes = lignes.some(l => totalLigne(l) > 0);
   const majLigne = (i, champ, valeur) =>
     setForm(f => ({ ...f, lignes_facturation: f.lignes_facturation.map((l, k) => (k === i ? { ...l, [champ]: valeur } : l)) }));
   const ajouterLigne = () =>
-    setForm(f => ({ ...f, lignes_facturation: [...f.lignes_facturation, { description: '', montant: '' }] }));
+    setForm(f => ({ ...f, lignes_facturation: [...f.lignes_facturation, { description: '', quantite: 1, prix_unitaire: '' }] }));
   const retirerLigne = (i) =>
     setForm(f => ({ ...f, lignes_facturation: f.lignes_facturation.filter((_, k) => k !== i) }));
 
@@ -251,17 +254,28 @@ function FormulaireClient({ client, onSave, onCancel }) {
           <div style={{ gridColumn: 'span 2', border: '1px solid #e0e0e0', borderRadius: '8px', padding: '12px', background: '#fafafa' }}>
             <label style={{ ...styles.label, marginTop: 0 }}>Lignes de facturation (facture en masse)</label>
             <p style={{ fontSize: '11px', color: '#666', margin: '0 0 8px 0' }}>
-              Facultatif. Chaque ligne (description libre + montant) apparaît sur la facture et dans son total, en prestation de service.
+              Facultatif. Chaque ligne (intitulé, quantité, prix unitaire) sera reprise telle quelle sur la facture créée en masse, et comptée dans son total.
               Sans ligne, la facture reprend le montant mensuel ci-dessus.
             </p>
+            {lignes.length > 0 && (
+              <div style={{ display: 'flex', gap: '8px', fontSize: '11px', color: '#666', fontWeight: 'bold', marginBottom: '2px' }}>
+                <span style={{ flex: 1 }}>Intitulé</span><span style={{ width: '70px' }}>Quantité</span>
+                <span style={{ width: '120px' }}>Prix unitaire (Ar)</span><span style={{ width: '110px', textAlign: 'right' }}>Total</span><span style={{ width: '40px' }} />
+              </div>
+            )}
             {lignes.map((l, i) => (
-              <div key={i} style={{ display: 'flex', gap: '8px', marginBottom: '6px' }}>
-                <input style={{ ...styles.input, flex: 1 }} placeholder="Description (ex. Gardiennage janvier)" maxLength={300}
+              <div key={i} style={{ display: 'flex', gap: '8px', marginBottom: '6px', alignItems: 'center' }}>
+                <input style={{ ...styles.input, flex: 1 }} placeholder="Intitulé (ex. Gardiennage)" maxLength={300}
                   value={l.description} onChange={e => majLigne(i, 'description', e.target.value)} />
-                <input style={{ ...styles.input, width: '140px' }} type="number" min="0" step="any" placeholder="Montant (Ar)"
-                  value={l.montant} onChange={e => majLigne(i, 'montant', e.target.value)} />
+                <input style={{ ...styles.input, width: '70px' }} type="number" min="0" step="any"
+                  value={l.quantite} onChange={e => majLigne(i, 'quantite', e.target.value)} />
+                <input style={{ ...styles.input, width: '120px' }} type="number" min="0" step="any"
+                  value={l.prix_unitaire} onChange={e => majLigne(i, 'prix_unitaire', e.target.value)} />
+                <span style={{ width: '110px', textAlign: 'right', fontSize: '13px' }}>
+                  {totalLigne(l).toLocaleString('fr-FR', { maximumFractionDigits: 2 })}
+                </span>
                 <button type="button" onClick={() => retirerLigne(i)} title="Retirer la ligne"
-                  style={{ border: '2px solid #c62828', background: 'white', color: '#c62828', borderRadius: '6px', cursor: 'pointer', padding: '0 10px' }}>🗑</button>
+                  style={{ width: '40px', border: '2px solid #c62828', background: 'white', color: '#c62828', borderRadius: '6px', cursor: 'pointer', padding: '8px 0' }}>🗑</button>
               </div>
             ))}
             <button type="button" onClick={ajouterLigne}
