@@ -2,11 +2,16 @@ import { formater2Decimales } from '../utils/excel2Decimales';
 import React, { useState, useEffect, useRef } from 'react';
 import { toast } from 'react-toastify';
 import { useAuth } from '../context/AuthContext';
-import { factureService, clientService, mailService, paiementService, stockService } from '../services/api';
+import { factureService, clientService, mailService, paiementService } from '../services/api';
 import useSoumission from '../hooks/useSoumission';
 import { pdfLienService } from '../services/api';
 import { categoriesEtSousCategories } from '../utils/categoriesComptables';
 import ModalClassementFacture from '../components/ModalClassementFacture';
+import { BlocTotauxFacture, estVenteDeBiens, useArticlesStock, SelecteurArticleLigne } from './factureClientCommun';
+import FormulaireFactureClient from '../components/FormulaireFactureClient';
+
+// ré-exportés : d'autres pages (proformas…) les importent depuis ce fichier
+export { BlocTotauxFacture, estVenteDeBiens, useArticlesStock, SelecteurArticleLigne };
 const API_URL = process.env.REACT_APP_API_URL?.replace('/api', '') || 'http://localhost:5000';
 const styles = {
   boutonPrimaire: {
@@ -89,419 +94,6 @@ function couleurStatut(statut) {
   return couleurs[statut] || { bg: '#f5f5f5', color: '#616161', label: statut };
 }
 
-// Modal création facture
-// Totaux d'une facture en cours de saisie : entreprise assujettie à la TVA → HT / TVA / TTC ;
-// sinon le montant à payer directement, avec la mention « non assujettie ».
-export function BlocTotauxFacture({ total, tva, appliquerIs, setAppliquerIs }) {
-  const fr = n => (Number(n) || 0).toLocaleString('fr-FR', { maximumFractionDigits: 2 });
-  const ligne = { display: 'flex', justifyContent: 'flex-end', gap: '30px' };
-  if (tva?.assujettie) {
-    const ht = Number(total) || 0;
-    const montantTva = Math.round(ht * (Number(tva.taux) || 0)) / 100;
-    return (
-      <div style={{ textAlign: 'right', marginTop: '10px', color: '#004d5a' }}>
-        <div style={ligne}><span>TOTAL HT</span><strong>{fr(ht)} Ar</strong></div>
-        <div style={ligne}><span>TVA ({fr(tva.taux)} %)</span><strong>{fr(montantTva)} Ar</strong></div>
-        <div style={{ ...ligne, fontSize: '16px', fontWeight: 'bold', borderTop: '2px solid #004d5a', marginTop: '4px', paddingTop: '4px' }}>
-          <span>TOTAL TTC</span><span>{fr(ht + montantTva)} Ar</span>
-        </div>
-        <div style={{ fontSize: '11px', color: '#888' }}>Les prix saisis sont hors taxes (HT).</div>
-      </div>
-    );
-  }
-  // Entreprise non assujettie : ligne IS (5 %) en option, affichée sur le PDF à titre d'information.
-  // Elle ne change rien au calcul : le montant à payer reste le total.
-  const totalPrestation = Number(total) || 0;
-  const montantIs = Math.round(totalPrestation * 5) / 100;
-  return (
-    <div style={{ textAlign: 'right', marginTop: '10px', color: '#004d5a' }}>
-      {setAppliquerIs && (
-        <div style={{ marginBottom: '6px' }}>
-          <button type="button" onClick={() => setAppliquerIs(!appliquerIs)}
-            style={{ background: 'none', border: 'none', color: appliquerIs ? '#c62828' : '#0097a7', cursor: 'pointer', fontSize: '12px', textDecoration: 'underline', padding: 0 }}>
-            {appliquerIs ? "Ne pas afficher la ligne IS" : 'Afficher la ligne IS (5 %)'}
-          </button>
-        </div>
-      )}
-      {appliquerIs && (
-        <div style={{ ...ligne, color: '#666' }}><span>IS (5 %) — à titre d'information</span><span>{fr(montantIs)} Ar</span></div>
-      )}
-      <div style={{ fontSize: '16px', fontWeight: 'bold' }}>MONTANT À PAYER : {fr(totalPrestation)} Ar</div>
-      <div style={{ fontSize: '11px', color: '#888' }}>Entreprise non assujettie à la TVA</div>
-    </div>
-  );
-}
-
-// Ventes de biens (701 produits finis, 702 intermédiaires, 703 résiduels, 707 marchandises) : les lignes peuvent sortir un article du stock
-export const estVenteDeBiens = (sousCategorie) => /^\s*(701|702|703|707)\b/.test(String(sousCategorie || ''));
-
-// Articles actifs du stock, chargés seulement pour une vente de biens
-export function useArticlesStock(entreprise_id, actif) {
-  const [articles, setArticles] = useState([]);
-  useEffect(() => {
-    if (!actif || !entreprise_id) return undefined;
-    let annule = false;
-    stockService.getArticles(entreprise_id)
-      .then(res => { if (!annule) setArticles((res.data?.data || []).filter(a => a.actif !== false)); })
-      .catch(() => { if (!annule) setArticles([]); });
-    return () => { annule = true; };
-  }, [entreprise_id, actif]);
-  return articles;
-}
-
-// Choix de l'article du stock pour une ligne. Le prix de vente reste celui saisi sur la facture (indépendant du stock).
-export function SelecteurArticleLigne({ ligne, articles, onChoisir }) {
-  const article = articles.find(a => a.id === ligne.article_id);
-  const qte = Number(ligne.quantite) || 0;
-  const insuffisant = article && qte > Number(article.stock_actuel);
-  return (
-    <div style={{ marginTop: '4px' }}>
-      <select value={ligne.article_id || ''} onChange={e => onChoisir(articles.find(a => a.id === e.target.value) || null)}
-        style={{ width: '100%', padding: '4px', fontSize: '12px', borderRadius: '4px', border: '1px solid #ccc' }}>
-        <option value="">— Aucun article du stock (pas de sortie de stock) —</option>
-        {articles.map(a => (
-          <option key={a.id} value={a.id}>{a.designation} (stock : {Number(a.stock_actuel).toLocaleString('fr-FR')} {a.unite || ''})</option>
-        ))}
-      </select>
-      {article && (
-        <div style={{ fontSize: '11px', color: insuffisant ? '#c62828' : '#2e7d32', marginTop: '2px' }}>
-          {insuffisant
-            ? `Stock insuffisant : ${Number(article.stock_actuel).toLocaleString('fr-FR')} ${article.unite || ''} disponible(s)`
-            : `Sortira du stock : ${qte.toLocaleString('fr-FR')} ${article.unite || ''}`}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function FormulaireFacture({ clients, onSave, onCancel, entreprise_id, noteDefaut, tva }) {
-  const [tropPercu, setTropPercu] = useState(0);
-  const [sousCategories, setSousCategories] = useState([]);
-  const [enCours, setEnCours] = useState(false);
-  const [form, setForm] = useState({
-    client_id: '',
-    type_facture: 'UNIQUE',
-    categorie: '',
-    sous_categorie: '',
-    mois: '',
-    date_facture: new Date().toISOString().split('T')[0],
-    delai_paiement: 30,
-    note: noteDefaut || '',
-    appliquer_is: false,
-    lignes: [{ description: '', quantite: 1, prix_unitaire: 0, remise_pourcent: 0 }]
-  });
-
-  const moisListe = [
-    'Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin',
-    'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'
-  ];
-
-  const venteDeBiens = estVenteDeBiens(form.sous_categorie);
-  const articlesStock = useArticlesStock(entreprise_id, venteDeBiens);
-
-  function ajouterLigne() {
-    setForm({
-      ...form,
-      lignes: [...form.lignes, { description: '', quantite: 1, prix_unitaire: 0, remise_pourcent: 0 }]
-    });
-  }
-
-  function supprimerLigne(index) {
-    const nouvLignes = form.lignes.filter((_, i) => i !== index);
-    setForm({ ...form, lignes: nouvLignes });
-  }
-
-  // Choix d'un article : lien exact avec le stock ; la désignation se remplit si elle est vide, le prix reste à saisir
-  function choisirArticle(index, article) {
-    const nouvLignes = [...form.lignes];
-    const ancien = articlesStock.find(a => a.id === nouvLignes[index].article_id);
-    const prixActuel = Number(nouvLignes[index].prix_unitaire) || 0;
-    // Prix de vente par défaut de l'article, proposé seulement si le prix n'a pas été saisi (ou était celui de l'article précédent) ; toujours modifiable
-    const proposer = article && Number(article.prix_vente_defaut) > 0
-      && (prixActuel === 0 || (ancien && prixActuel === Number(ancien.prix_vente_defaut)));
-    nouvLignes[index] = { ...nouvLignes[index], article_id: article ? article.id : null,
-      description: article && !String(nouvLignes[index].description || '').trim() ? article.designation : nouvLignes[index].description,
-      ...(proposer ? { prix_unitaire: Number(article.prix_vente_defaut) } : {}) };
-    setForm({ ...form, lignes: nouvLignes });
-  }
-
-  function modifierLigne(index, champ, valeur) {
-    const nouvLignes = [...form.lignes];
-    nouvLignes[index][champ] = valeur;
-    setForm({ ...form, lignes: nouvLignes });
-  }
-
-  function calculerTotal() {
-    return form.lignes.reduce((sum, l) => {
-      const brut = Number(l.quantite) * Number(l.prix_unitaire);
-      return sum + (brut - (brut * Number(l.remise_pourcent) / 100));
-    }, 0);
-  }
-
-  // Quand on sélectionne un client, on récupère son délai
-  function handleClientChange(e) {
-    const clientId = e.target.value;
-    const client = clients.find(c => c.id === clientId);
-    setForm({
-      ...form,
-      client_id: clientId,
-      delai_paiement: client?.delai_paiement || 30
-    });
-  }
-  async function handleClientChange(e) {
-  const clientId = e.target.value;
-  const client = clients.find(c => c.id === clientId);
-  setForm({
-    ...form,
-    client_id: clientId,
-    delai_paiement: client?.delai_paiement || 30
-  });
-
-  // Récupérer le trop perçu du client
-  if (clientId) {
-    try {
-      const res = await fetch(
-        `${API_URL}/api/paiements/credit/${entreprise_id}/${clientId}`,
-        {
-          headers: { 
-            Authorization: `Bearer ${localStorage.getItem('token')}` 
-          }
-        }
-      );
-      const data = await res.json();
-      setTropPercu(data.credit || 0);
-    } catch (err) {
-      setTropPercu(0);
-    }
-  } else {
-    setTropPercu(0);
-  }
-}
-
-  return (
-    <div style={styles.modal}>
-      <div style={styles.modalContent}>
-        <h3 style={{ color: '#004d5a', marginTop: 0 }}>🧾 Nouvelle facture</h3>
-
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '15px', marginBottom: '15px' }}>
-          <div>
-            <label style={styles.label}>Client *</label>
-            <select
-              style={styles.input}
-              value={form.client_id}
-              onChange={handleClientChange}
-              required
-            >
-              <option value="">Sélectionner un client</option>
-              {clients.map(c => (
-                <option key={c.id} value={c.id}>
-                  {c.nom} {c.societe ? `(${c.societe})` : ''}{c.actif === 'NON' ? ' — inactif' : ''}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label style={styles.label}>Type facture</label>
-            <select
-              style={styles.input}
-              value={form.type_facture}
-              onChange={e => setForm({ ...form, type_facture: e.target.value })}
-            >
-              <option value="UNIQUE">Unique</option>
-              <option value="MENSUELLE">Mensuelle</option>
-            </select>
-          </div>
-          <div>
-            <label style={styles.label}>Catégorie</label>
-            <select
-              style={styles.input}
-              value={form.categorie}
-              onChange={e => {
-               const cat = e.target.value;
-               setForm({ ...form, categorie: cat, sous_categorie: '' });
-               setSousCategories(categoriesEtSousCategories[cat] || []);
-         }}
-       >
-              <option value="">Sélectionner une catégorie</option>
-              {Object.keys(categoriesEtSousCategories).map(c => (
-               <option key={c} value={c}>{c}</option>
-             ))}
-            </select>
-          </div>
-
-          {/* Sous-catégorie — apparaît seulement si catégorie sélectionnée */}
-          {sousCategories.length > 0 && (
-            <div>
-              <label style={styles.label}>Sous-catégorie</label>
-              <select
-                style={styles.input}
-                value={form.sous_categorie}
-                onChange={e => setForm({ ...form, sous_categorie: e.target.value })}
-        >
-                <option value="">Sélectionner une sous-catégorie</option>
-                {sousCategories.map(sc => (
-                  <option key={sc} value={sc}>{sc}</option>
-          ))}
-              </select>
-            </div>
-     )}
-          <div>
-            <label style={styles.label}>Mois</label>
-            <select
-              style={styles.input}
-              value={form.mois}
-              onChange={e => setForm({ ...form, mois: e.target.value })}
-            >
-              <option value="">Sélectionner</option>
-              {moisListe.map(m => (
-                <option key={m} value={m}>{m}</option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label style={styles.label}>Date facture</label>
-            <input
-              style={styles.input}
-              type="date"
-              value={form.date_facture}
-              onChange={e => setForm({ ...form, date_facture: e.target.value })}
-            />
-          </div>
-          <div>
-            <label style={styles.label}>Délai paiement (jours)</label>
-            <input
-              style={styles.input}
-              type="number"
-              value={form.delai_paiement}
-              onChange={e => setForm({ ...form, delai_paiement: Number(e.target.value) })}
-            />
-          </div>
-        </div>
-
-        {/* Lignes de facture */}
-        <div style={{ marginBottom: '15px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-            <label style={styles.label}>Lignes de facture</label>
-            <button style={styles.boutonSecondaire} onClick={ajouterLigne}>
-              + Ajouter ligne
-            </button>
-          </div>
-
-          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-            <thead>
-              <tr style={{ background: '#f5f5f5' }}>
-                {['Description', 'Qté', tva?.assujettie ? 'Prix unitaire HT' : 'Prix unitaire', 'Remise %', tva?.assujettie ? 'Total HT' : 'Total', ''].map(h => (
-                  <th key={h} style={{ padding: '8px', fontSize: '12px', textAlign: 'left', borderBottom: '1px solid #e0e0e0' }}>
-                    {h}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {form.lignes.map((ligne, i) => {
-                const brut = Number(ligne.quantite) * Number(ligne.prix_unitaire);
-                const total = brut - (brut * Number(ligne.remise_pourcent) / 100);
-                return (
-                  <tr key={i}>
-                    <td style={{ padding: '5px' }}>
-                      <input
-                        style={{ ...styles.input, padding: '6px' }}
-                        value={ligne.description}
-                        onChange={e => modifierLigne(i, 'description', e.target.value)}
-                        placeholder="Description"
-                      />
-                      {venteDeBiens && (
-                        <SelecteurArticleLigne ligne={ligne} articles={articlesStock} onChoisir={a => choisirArticle(i, a)} />
-                      )}
-                    </td>
-                    <td style={{ padding: '5px', width: '60px' }}>
-                      <input
-                        style={{ ...styles.input, padding: '6px' }}
-                        type="number"
-                        value={ligne.quantite}
-                        onChange={e => modifierLigne(i, 'quantite', e.target.value)}
-                      />
-                    </td>
-                    <td style={{ padding: '5px', width: '120px' }}>
-                      <input
-                        style={{ ...styles.input, padding: '6px' }}
-                        type="number"
-                        value={ligne.prix_unitaire}
-                        onChange={e => modifierLigne(i, 'prix_unitaire', e.target.value)}
-                      />
-                    </td>
-                    <td style={{ padding: '5px', width: '70px' }}>
-                      <input
-                        style={{ ...styles.input, padding: '6px' }}
-                        type="number"
-                        value={ligne.remise_pourcent}
-                        onChange={e => modifierLigne(i, 'remise_pourcent', e.target.value)}
-                      />
-                    </td>
-                    <td style={{ padding: '5px', width: '100px', fontWeight: 'bold', fontSize: '13px' }}>
-                      {total.toLocaleString('fr-FR')} Ar
-                    </td>
-                    <td style={{ padding: '5px' }}>
-                      {form.lignes.length > 1 && (
-                        <button
-                          style={{ ...styles.boutonDanger, padding: '4px 8px' }}
-                          onClick={() => supprimerLigne(i)}
-                        >
-                          🗑️
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-
-          <BlocTotauxFacture total={calculerTotal()} tva={tva} appliquerIs={form.appliquer_is} setAppliquerIs={v => setForm({ ...form, appliquer_is: v })} />
-        </div>
-        {/* Note de facture */}
-        <div style={{ marginBottom: '15px' }}>
-          <label style={styles.label}>📝 Note (affichée sur la facture, alignée à droite — laissez vide pour ne pas l'afficher)</label>
-          <textarea
-            style={{ ...styles.input, height: '70px', resize: 'vertical' }}
-            value={form.note}
-            onChange={e => setForm({ ...form, note: e.target.value })}
-            placeholder="Ex : Arrêtée la présente facture à la somme de..."
-          />
-        </div>
-        <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end' }}>
-          {tropPercu > 0 && (
-           <div style={{
-             background: '#e8f5e9',
-             border: '1px solid #2e7d32',
-             borderRadius: '8px',
-             padding: '12px',
-             marginBottom: '15px',
-             fontSize: '13px',
-             color: '#2e7d32'
-        }}>
-            ℹ️ Ce client a un crédit de <strong>{Number(tropPercu).toLocaleString('fr-FR')} Ar</strong> qui sera automatiquement déduit de cette facture.
-           </div>
-          )}
-          <button style={styles.boutonSecondaire} onClick={onCancel}>Annuler</button>
-          <button
-           style={{ ...styles.boutonPrimaire, opacity: enCours ? 0.6 : 1 }}
-           disabled={enCours}
-           onClick={async () => {
-             setEnCours(true);
-             await onSave({ ...form, entreprise_id });
-             setEnCours(false);
-     }}
-        >
-           {enCours ? '⏳ Création en cours...' : 'Créer la facture'}
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-// Modal paiement
 function FormulairePaiement({ facture, onSave, onCancel }) {
   const { enCours: envoiEnCours, soumettre } = useSoumission();
   const [form, setForm] = useState({
@@ -839,8 +431,8 @@ function FormulaireFactureMasse({ onSave, onCancel, noteDefaut, tva }) {
 // Modal modification facture
 function FormulaireModificationFacture({ facture, lignes, onSave, onCancel, tva }) {
   const { enCours: envoiEnCours, soumettre } = useSoumission();
-  const venteDeBiens = estVenteDeBiens(facture?.sous_categorie);
-  const articlesStock = useArticlesStock(facture?.entreprise_id, venteDeBiens);
+  // Facture à plusieurs catégories : c'est la catégorie de la ligne qui décide du stock (à défaut, celle de la facture)
+  const biensLigne = (l) => estVenteDeBiens((l.categorie || l.sous_categorie) ? l.sous_categorie : facture?.sous_categorie);
   const [form, setForm] = useState({
     appliquer_is: Number(facture?.montant_is) > 0,
     lignes: lignes.length > 0 ? lignes.map(l => ({
@@ -849,9 +441,12 @@ function FormulaireModificationFacture({ facture, lignes, onSave, onCancel, tva 
       quantite: l.quantite,
       prix_unitaire: l.prix_unitaire,
       remise_pourcent: l.remise_pourcent || 0,
-      article_id: l.article_id || null
+      article_id: l.article_id || null,
+      categorie: l.categorie || null,
+      sous_categorie: l.sous_categorie || null
     })) : [{ description: '', quantite: 1, prix_unitaire: 0, remise_pourcent: 0 }]
   });
+  const articlesStock = useArticlesStock(facture?.entreprise_id, form.lignes.some(biensLigne));
 
   function ajouterLigne() {
     setForm({
@@ -929,7 +524,10 @@ function FormulaireModificationFacture({ facture, lignes, onSave, onCancel, tva 
                         onChange={e => modifierLigne(i, 'description', e.target.value)}
                         placeholder="Description"
                       />
-                      {venteDeBiens && (
+                      {ligne.sous_categorie && (
+                        <div style={{ fontSize: '10px', color: '#888', marginTop: '2px' }}>{ligne.sous_categorie}</div>
+                      )}
+                      {biensLigne(ligne) && (
                         <SelecteurArticleLigne ligne={ligne} articles={articlesStock} onChoisir={a => choisirArticle(i, a)} />
                       )}
                     </td>
@@ -1477,11 +1075,13 @@ function exporterCSV() {
     <div>
       {/* Modals */}
       {modalOuvert === 'creer' && (
-        <FormulaireFacture
+        <FormulaireFactureClient
           clients={clients}
           entreprise_id={entreprise.id}
           noteDefaut={noteDefaut}
           tva={regimeTva}
+          styles={styles}
+          apiUrl={API_URL}
           onSave={creerFacture}
           onCancel={() => setModalOuvert(null)}
         />
