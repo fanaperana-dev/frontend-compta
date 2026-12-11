@@ -14,16 +14,16 @@ const styles = {
 
 const fmt = n => Math.round(Number(n) || 0).toLocaleString('fr-FR');
 const moisCourant = () => new Date().toISOString().slice(0, 7);
-const moisPrecedent = () => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 1); return d.toISOString().slice(0, 7); };
 
 export default function SuperAdminAbonnements() {
   const [entreprises, setEntreprises] = useState([]);
   const [config, setConfig] = useState({ entreprise_facturation_id: '', tickets_inclus: 5, prix_ticket_supplementaire: 5000 });
-  const [periode, setPeriode] = useState(moisPrecedent());
+  const [periode, setPeriode] = useState(moisCourant());
   const [apercu, setApercu] = useState(null);
   const [choisies, setChoisies] = useState({});
   const [enCours, setEnCours] = useState(false);
   const [resultats, setResultats] = useState(null);
+  const [syncEnCours, setSyncEnCours] = useState(false);
 
   useEffect(() => {
     abonnementService.getConfig().then(res => {
@@ -55,6 +55,20 @@ export default function SuperAdminAbonnements() {
       toast.error(err.response?.data?.message || 'Erreur de calcul.');
     } finally {
       setEnCours(false);
+    }
+  }
+
+  async function majListeClients() {
+    setSyncEnCours(true);
+    try {
+      const res = await abonnementService.synchroniserClients();
+      toast.success(res.data.message);
+      const { erreurs } = res.data.resultats;
+      if (erreurs.length > 0) toast.error(`${erreurs.length} entreprise(s) en erreur : ${erreurs.map(e => e.entreprise).join(', ')}`);
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Erreur de mise à jour de la liste client.');
+    } finally {
+      setSyncEnCours(false);
     }
   }
 
@@ -104,6 +118,14 @@ export default function SuperAdminAbonnements() {
           </div>
           <button style={styles.bouton} onClick={enregistrerConfig}>Enregistrer</button>
         </div>
+        <div style={{ marginTop: '14px', display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap' }}>
+          <button style={styles.bouton} disabled={syncEnCours || !config.entreprise_facturation_id} onClick={majListeClients}>
+            {syncEnCours ? 'Mise à jour…' : '👥 Mettre à jour la liste client'}
+          </button>
+          <span style={{ fontSize: '12px', color: '#666' }}>
+            Ajoute (ou met à jour) dans la liste client du compte de facturation toutes les entreprises dont le montant facturé est supérieur à 0.
+          </span>
+        </div>
       </div>
 
       <div style={styles.card}>
@@ -117,7 +139,7 @@ export default function SuperAdminAbonnements() {
             {enCours ? 'Calcul…' : 'Préparer les factures du mois'}
           </button>
           <span style={{ fontSize: '12px', color: '#666' }}>
-            Rien n'est créé tant que tu n'as pas cliqué sur « Créer ». Les tickets sont comptés sur le mois civil.
+            Rien n'est créé tant que tu n'as pas cliqué sur « Créer ». La facture du mois porte le forfait de ce mois et les tickets du mois précédent (comptés sur le mois civil).
           </span>
         </div>
 
@@ -126,7 +148,7 @@ export default function SuperAdminAbonnements() {
             <div style={{ overflowX: 'auto' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                 <thead>
-                  <tr>{['', 'Entreprise', 'Forfait', 'Forfait net (Ar)', 'Tickets', 'Tickets en plus (Ar)', 'Total (Ar)', 'État'].map(h => <th key={h} style={styles.th}>{h}</th>)}</tr>
+                  <tr>{['', 'Entreprise', 'Forfait', 'Forfait net (Ar)', `Tickets ${apercu.libelle_tickets || ''}`, 'Tickets en plus (Ar)', 'Total (Ar)', 'État'].map(h => <th key={h} style={styles.th}>{h}</th>)}</tr>
                 </thead>
                 <tbody>
                   {apercu.lignes.length === 0 && (

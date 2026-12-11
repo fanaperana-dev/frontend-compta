@@ -400,7 +400,8 @@ export const abonnementService = {
   getConfig: () => api.get('/facturation-abonnements/config'),
   saveConfig: (data) => api.put('/facturation-abonnements/config', data),
   apercu: (periode) => api.get('/facturation-abonnements/apercu', { params: { periode } }),
-  generer: (data) => api.post('/facturation-abonnements/generer', data)
+  generer: (data) => api.post('/facturation-abonnements/generer', data),
+  synchroniserClients: () => api.post('/facturation-abonnements/clients')
 };
 export const correctionService = {
   // Factures clients
