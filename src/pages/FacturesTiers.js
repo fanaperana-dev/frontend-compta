@@ -243,10 +243,13 @@ const categoriesTiers = {
     '627 - Services bancaires et assimilés'
   ],
   '63 - Impôts, taxes et versements assimilés': [
+    '631 - Impôts, taxes et versements assimilés sur rémunérations',
     '632 - Autres impôts, taxes et versements assimilés'
   ],
   '64 - Charges de personnel': [
-    '644 - Rémunérations des dirigeants'
+    '641 - Rémunérations du personnel',
+    '644 - Rémunérations des dirigeants',
+    '645 - Charges de sécurité sociale et de prévoyance'
   ],
   '65 - Autres charges des activités ordinaires': [
     '652 - Pertes sur cessions d\'actifs non courants',
