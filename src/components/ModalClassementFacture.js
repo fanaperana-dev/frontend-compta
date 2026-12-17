@@ -21,7 +21,6 @@ export default function ModalClassementFacture({ facture, categories, styles, on
   // une ancienne valeur qui n'est plus dans la liste reste sélectionnable pour ne pas être perdue d'office
   const sousAffichees = sousCategorie && !sousListe.includes(sousCategorie) ? [sousCategorie, ...sousListe] : sousListe;
   const categoriesAffichees = categorie && !Object.keys(categories).includes(categorie) ? [categorie, ...Object.keys(categories)] : Object.keys(categories);
-  const inchange = categorie === (facture?.categorie || '') && sousCategorie === (facture?.sous_categorie || '');
 
   return (
     <div style={styles.modal}>
@@ -29,6 +28,7 @@ export default function ModalClassementFacture({ facture, categories, styles, on
         <h3 style={{ color: '#004d5a', marginTop: 0 }}>🏷️ Modifier la catégorie — {numero}</h3>
         <p style={{ fontSize: '12px', color: '#666', marginTop: 0 }}>
           Cette facture est verrouillée : seuls la catégorie et la sous-catégorie peuvent être corrigées.
+          Enregistrer sans rien changer reporte le classement actuel dans le journal de trésorerie.
         </p>
         <div style={{ marginBottom: '12px' }}>
           <label style={styles.label}>Catégorie</label>
@@ -50,7 +50,7 @@ export default function ModalClassementFacture({ facture, categories, styles, on
         <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end', marginTop: '20px' }}>
           <button style={styles.boutonSecondaire} onClick={onCancel}>Annuler</button>
           <button style={styles.boutonPrimaire}
-            disabled={enCours || !categorie || inchange}
+            disabled={enCours || !categorie}
             onClick={() => soumettre(() => onSave(categorie, sousCategorie))}>
             {enCours ? '⏳ Patientez...' : 'Enregistrer'}
           </button>
