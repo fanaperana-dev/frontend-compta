@@ -4,11 +4,7 @@ import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { styles, fmt, SelecteurAnnee } from './EtatsCommuns';
 import RepartitionFactures from '../components/RepartitionFactures';
-
-// Libellés des régularisations saisies sans facture avant la répartition (affichées seulement s'il en reste)
-export const TYPES_REGULARISATION = {
-  CCA: "Charge constatée d'avance", CAP: 'Charge à payer', PCA: "Produit constaté d'avance", PAR: 'Produit à recevoir',
-};
+import SaisieSansFacture from '../components/SaisieSansFacture';
 
 // Aide « quand utiliser la répartition ? » (texte affiché en haut de la page)
 export const CAS_A_UTILISER = [
@@ -24,7 +20,6 @@ export const CAS_A_NE_PAS_UTILISER = [
   ['Exercice déjà clôturé', 'La répartition est verrouillée.'],
 ];
 
-const th = { padding: '8px 10px', textAlign: 'left', fontSize: '12px' };
 const td = { padding: '8px 10px', fontSize: '13px', borderBottom: '1px solid #f0f0f0' };
 
 export default function RegularisationsPage() {
@@ -40,17 +35,6 @@ export default function RegularisationsPage() {
     } catch (e) { toast.error('Erreur chargement des régularisations.'); }
   }, [entreprise.id, annee]);
   React.useEffect(() => { charger(); }, [charger]);
-
-  async function supprimer(g) {
-    if (!window.confirm(`Supprimer cette régularisation (${TYPES_REGULARISATION[g.type]}, ${fmt(g.montant)} Ar) ?`)) return;
-    try {
-      await api.delete(`/comptabilite/etats/regularisations/${g.id}`);
-      toast.success('Régularisation supprimée.');
-      await charger();
-    } catch (e) {
-      toast.error((e.response && e.response.data && e.response.data.message) || 'Erreur.');
-    }
-  }
 
   const clos = donnees.cloture;
   return (
@@ -90,34 +74,7 @@ export default function RegularisationsPage() {
 
       <RepartitionFactures entrepriseId={entreprise.id} annee={annee} />
 
-      {donnees.regularisations.length > 0 && (
-        <>
-          <h3 style={{ color: '#004d5a' }}>Anciennes saisies sans facture ({annee})</h3>
-          <div style={{ ...styles.card, overflowX: 'auto', padding: '10px' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: '700px' }}>
-              <thead>
-                <tr style={{ background: '#004d5a', color: 'white' }}>
-                  <th style={th}>Type</th><th style={th}>Libellé</th><th style={th}>Compte</th>
-                  <th style={{ ...th, textAlign: 'right' }}>Montant</th><th style={th}></th>
-                </tr>
-              </thead>
-              <tbody>
-                {donnees.regularisations.map(g => (
-                  <tr key={g.id}>
-                    <td style={td}>{TYPES_REGULARISATION[g.type] || g.type}</td>
-                    <td style={td}>{g.libelle || '—'}</td>
-                    <td style={td}>{g.compte}</td>
-                    <td style={{ ...td, textAlign: 'right' }}>{fmt(g.montant)} Ar</td>
-                    <td style={{ ...td, textAlign: 'right' }}>
-                      {!clos && <button style={{ ...styles.boutonPrimaire, color: '#c62828', borderColor: '#c62828' }} onClick={() => supprimer(g)}>Supprimer</button>}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </>
-      )}
+      <SaisieSansFacture entrepriseId={entreprise.id} annee={annee} saisies={donnees.regularisations} clos={!!clos} recharger={charger} />
 
       {donnees.automatiques.length > 0 && (
         <>

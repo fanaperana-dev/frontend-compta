@@ -18,7 +18,7 @@ const ligneVide = (montant = '') => ({ intitule: '', montant, categorie: '', sou
 const copier = (l) => ({ ...ligneVide(), ...l, mois: l.mois || [], affectation: l.affectation || 'ANNEE' });
 
 /** Choix de plusieurs mois, sur plusieurs années. */
-function ChoixMois({ valeur, annee, onChange, verrouille }) {
+export function ChoixMois({ valeur, annee, onChange, verrouille }) {
   const [ouvert, setOuvert] = React.useState(false);
   const [vue, setVue] = React.useState(annee);
   const basculer = (m) => onChange(valeur.includes(m) ? valeur.filter((x) => x !== m) : [...valeur, m].sort());
