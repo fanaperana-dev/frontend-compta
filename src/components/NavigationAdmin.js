@@ -31,7 +31,7 @@ export default function NavigationAdmin({ children }) {
         }}>
           <div style={{ fontWeight: 'bold', fontSize: '18px' }}>⚙️ SUPER ADMIN</div>
           <div style={{ fontSize: '11px', opacity: 0.7, marginTop: '4px' }}>
-            E&T AUTOMATION
+            E&T AUTOMATISATION
           </div>
         </div>
 

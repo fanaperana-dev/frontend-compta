@@ -222,7 +222,7 @@ export default function Navigation({ children }) {
             color: '#004d5a',
             fontSize: '18px'
           }}>
-            {menuItems.find(m => m.path === location.pathname)?.label || 'E&T Automation'}
+            {menuItems.find(m => m.path === location.pathname)?.label || 'E&T Automatisation'}
           </h2>
           <div style={{
             display: 'flex',
