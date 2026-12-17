@@ -1,5 +1,5 @@
 import { formater2Decimales } from '../utils/excel2Decimales';
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { toast } from 'react-toastify';
 import { useAuth } from '../context/AuthContext';
 import { factureService, clientService, mailService, paiementService } from '../services/api';
@@ -10,6 +10,7 @@ import ModalClassementFacture from '../components/ModalClassementFacture';
 import { BlocTotauxFacture, estVenteDeBiens, useArticlesStock, SelecteurArticleLigne } from './factureClientCommun';
 import FormulaireFactureClient from '../components/FormulaireFactureClient';
 import AnneeConcernee from '../components/AnneeConcernee';
+import { pdfEnCours, avancementPdf } from '../utils/pdfEnCours';
 
 // ré-exportés : d'autres pages (proformas…) les importent depuis ce fichier
 export { BlocTotauxFacture, estVenteDeBiens, useArticlesStock, SelecteurArticleLigne };
@@ -658,32 +659,30 @@ function changerTri(colonne) {
     setTriOrdre('asc');
   }
 }
-  // Le PDF est généré en arrière-plan après la création : on relit la liste toutes les 3 s
-  // jusqu'à ce que les factures créées aient leur PDF (au plus ~90 s), sans recharger la page.
-  const ecouteActive = useRef(true);
-  useEffect(() => () => { ecouteActive.current = false; }, []);
-  async function surveillerPdf(numeros) {
-    if (!numeros || numeros.length === 0) return;
-    for (let essai = 0; essai < 30 && ecouteActive.current; essai++) {
-      await new Promise(r => setTimeout(r, 3000));
+  // Le PDF est généré en arrière-plan après la création : tant qu'il en manque sur des factures récentes,
+  // on relit la liste toutes les 3 s (aussi après un changement d'onglet), sans recharger la page.
+  const avancement = avancementPdf(factures);
+  const attentePdf = avancement.enCours > 0;
+  const [tourPdf, setTourPdf] = useState(0);
+  useEffect(() => {
+    if (!attentePdf) return undefined;
+    let actif = true;
+    const minuterie = setTimeout(async () => {
       try {
         const res = await factureService.getAll(entreprise.id);
-        const liste = res.data.data || [];
-        if (!ecouteActive.current) return;
-        setFactures(liste);
-        const pretes = numeros.every(n => liste.find(f => f.numero_facture === n)?.pdf_url);
-        if (pretes) return;
+        if (actif) setFactures(res.data.data || []);
       } catch (e) { /* on réessaie au prochain tour */ }
-    }
-  }
+      if (actif) setTourPdf((t) => t + 1);
+    }, 3000);
+    return () => { actif = false; clearTimeout(minuterie); };
+  }, [attentePdf, tourPdf, entreprise.id]);
 
   async function creerFacture(data) {
     try {
-      const res = await factureService.creer(data);
+      await factureService.creer(data);
       toast.success('Facture créée avec succès !');
       setModalOuvert(null);
       chargerDonnees();
-      surveillerPdf([res.data?.data?.numero_facture].filter(Boolean));
     } catch (err) {
       toast.error(err.response?.data?.message || 'Erreur création facture.');
     }
@@ -709,7 +708,6 @@ function changerTri(colonne) {
     }
     setModalOuvert(null);
     chargerDonnees();
-    surveillerPdf((r.creees || []).map(c => c.numero));
   } catch (err) {
     toast.error('Erreur création en masse.');
   }
@@ -818,6 +816,10 @@ function changerTri(colonne) {
   }
   async function visualiserFacture(facture) {
   // Facture importée — pas de PDF disponible
+  if (pdfEnCours(facture)) {
+    toast.info('⏳ PDF en cours de génération, réessaie dans un instant.');
+    return;
+  }
   if (!facture.pdf_url) {
     toast.info('📄 PDF non disponible, car cette facture n\'a pas été créée via la plateforme.');
     return;
@@ -1256,6 +1258,12 @@ function exporterCSV() {
         </div>
       </div>
 
+      {attentePdf && (
+        <div style={{ background: '#e3f2fd', color: '#1565c0', borderRadius: '8px', padding: '10px 14px', marginBottom: '10px', fontSize: '13px' }}>
+          ⏳ PDF en cours de génération : {avancement.prets} / {avancement.total} prêts. Pas besoin de cliquer sur « Régénérer ».
+        </div>
+      )}
+
       {/* Tableau */}
       <div style={styles.card}>
         {facturesFiltrees.length === 0 ? (
@@ -1381,7 +1389,10 @@ function exporterCSV() {
                             👁️
                            </button>
                           {/* Visualiser PDF */}
-                          {!facture.pdf_url && (
+                          {pdfEnCours(facture) && (
+                            <span style={{ fontSize: '11px', color: '#666', whiteSpace: 'nowrap' }}>⏳ PDF en cours…</span>
+                          )}
+                          {!facture.pdf_url && !pdfEnCours(facture) && (
                             <button style={styles.boutonSecondaire}
                               title="Régénérer PDF"
                               onClick={async () => {
