@@ -3,6 +3,7 @@ import { toast } from 'react-toastify';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { styles, fmt, SelecteurAnnee } from './EtatsCommuns';
+import RepartitionFactures from '../components/RepartitionFactures';
 
 // Les 4 cas de régularisation de fin d'exercice. Le compte du bilan est choisi automatiquement ;
 // l'utilisateur choisit seulement le compte de charge ou de produit concerné.
@@ -129,6 +130,13 @@ export default function RegularisationsPage() {
         Les factures normales n'ont rien à changer.
       </p>
 
+      <RepartitionFactures entrepriseId={entreprise.id} annee={annee} />
+
+      <h3 style={{ color: '#004d5a' }}>Sans facture à sélectionner (charge à payer, produits…)</h3>
+      <p style={{ color: '#555', fontSize: '13px' }}>
+        Une facture fournisseur déjà saisie se répartit dans le tableau ci-dessus : ne la ressaisis pas ci-dessous.
+      </p>
+
       <details style={{ ...styles.card, padding: '12px 16px' }}>
         <summary style={{ cursor: 'pointer', color: '#004d5a', fontWeight: 'bold', fontSize: '14px' }}>
           Quand utiliser ce formulaire, et quand ne pas l'utiliser ?
@@ -142,7 +150,7 @@ export default function RegularisationsPage() {
           {CAS_A_UTILISER.map(([titre, texte]) => <li key={titre} style={{ marginBottom: '4px' }}><b>{titre}.</b> {texte}</li>)}
         </ul>
         <div style={{ fontSize: '12px', color: '#666', margin: '6px 0 0' }}>
-          Saisis seulement la part concernée, pas forcément toute la facture : pour une assurance de juillet 2026 à juin 2027, seule la moitié de 2027 se saisit.
+          Pour une facture fournisseur, utilise le tableau « Répartir une facture » : choisis les mois, l'outil calcule la part de chaque année.
         </div>
         <div style={{ fontWeight: 'bold', color: '#c62828', fontSize: '13px', margin: '12px 0 4px' }}>❌ À ne pas utiliser</div>
         <ul style={{ margin: 0, paddingLeft: '20px', fontSize: '13px', color: '#444' }}>
