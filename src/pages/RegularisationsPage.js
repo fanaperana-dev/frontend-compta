@@ -134,7 +134,7 @@ export default function RegularisationsPage() {
 
       <h3 style={{ color: '#004d5a' }}>Sans facture à sélectionner (charge à payer, produits…)</h3>
       <p style={{ color: '#555', fontSize: '13px' }}>
-        Une facture fournisseur déjà saisie se répartit dans le tableau ci-dessus : ne la ressaisis pas ci-dessous.
+        Une facture déjà saisie (client, fournisseur ou divers) se répartit dans le tableau ci-dessus : ne la ressaisis pas ci-dessous.
       </p>
 
       <details style={{ ...styles.card, padding: '12px 16px' }}>
@@ -150,7 +150,7 @@ export default function RegularisationsPage() {
           {CAS_A_UTILISER.map(([titre, texte]) => <li key={titre} style={{ marginBottom: '4px' }}><b>{titre}.</b> {texte}</li>)}
         </ul>
         <div style={{ fontSize: '12px', color: '#666', margin: '6px 0 0' }}>
-          Pour une facture fournisseur, utilise le tableau « Répartir une facture » : choisis les mois, l'outil calcule la part de chaque année.
+          Pour une facture déjà saisie, utilise le tableau « Répartir une facture » : choisis les mois, l'outil calcule la part de chaque année.
         </div>
         <div style={{ fontWeight: 'bold', color: '#c62828', fontSize: '13px', margin: '12px 0 4px' }}>❌ À ne pas utiliser</div>
         <ul style={{ margin: 0, paddingLeft: '20px', fontSize: '13px', color: '#444' }}>
