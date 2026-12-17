@@ -3,6 +3,7 @@ import { toast } from 'react-toastify';
 import { categoriesEtSousCategories } from '../utils/categoriesComptables';
 import { BlocTotauxFacture, estVenteDeBiens, useArticlesStock, SelecteurArticleLigne } from '../pages/factureClientCommun';
 import { arrondi2, ligneNet, blocVide, ligneVide, blocsVersLignes, problemesFactureClient } from '../utils/factureClient';
+import AnneeConcernee from './AnneeConcernee';
 
 const fr = (n) => (Number(n) || 0).toLocaleString('fr-FR', { maximumFractionDigits: 2 });
 const MOIS = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
@@ -21,7 +22,7 @@ export default function FormulaireFactureClient({ clients, entreprise_id, noteDe
   const [enCours, setEnCours] = useState(false);
   const [tropPercu, setTropPercu] = useState(0);
   const [form, setForm] = useState({
-    client_id: '', type_facture: 'UNIQUE', mois: '', date_facture: new Date().toISOString().split('T')[0],
+    client_id: '', type_facture: 'UNIQUE', mois: '', annee_concernee: '', date_facture: new Date().toISOString().split('T')[0],
     delai_paiement: 30, note: noteDefaut || '', appliquer_is: false, blocs: [blocVide()]
   });
   const unBlocVendBiens = form.blocs.some((b) => estVenteDeBiens(b.sous_categorie));
@@ -68,7 +69,7 @@ export default function FormulaireFactureClient({ clients, entreprise_id, noteDe
     const lignes = blocsVersLignes(form.blocs);
     const premier = form.blocs.find((b) => b.categorie) || form.blocs[0];
     await onSave({
-      entreprise_id, client_id: form.client_id, type_facture: form.type_facture, mois: form.mois,
+      entreprise_id, client_id: form.client_id, type_facture: form.type_facture, mois: form.mois, annee_concernee: form.annee_concernee,
       date_facture: form.date_facture, delai_paiement: form.delai_paiement, note: form.note, appliquer_is: form.appliquer_is,
       categorie: premier.categorie, sous_categorie: premier.sous_categorie, lignes
     });
@@ -88,7 +89,7 @@ export default function FormulaireFactureClient({ clients, entreprise_id, noteDe
           {ht && <> Les prix sont saisis <strong>hors taxes</strong> : la TVA de {fr(tva.taux)} % est calculée sur le total.</>}
         </p>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr 1fr 1fr', gap: '12px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr 1fr 1fr 1fr', gap: '12px' }}>
           <div>
             <label style={styles.label}>Client *</label>
             <select style={styles.input} value={form.client_id} onChange={changerClient}>
@@ -110,6 +111,8 @@ export default function FormulaireFactureClient({ clients, entreprise_id, noteDe
               {MOIS.map((m) => <option key={m} value={m}>{m}</option>)}
             </select>
           </div>
+          <AnneeConcernee dateFacture={form.date_facture} value={form.annee_concernee} styles={styles}
+            onChange={(a) => maj({ annee_concernee: a })} />
           <div>
             <label style={styles.label}>Date facture</label>
             <input style={styles.input} type="date" value={form.date_facture} onChange={(e) => maj({ date_facture: e.target.value })} />

@@ -5,6 +5,7 @@ import { tiersService, tiersListeService } from '../services/api';
 import useSoumission from '../hooks/useSoumission';
 import ModalClassementFacture from '../components/ModalClassementFacture';
 import { categoriesEtSousCategories } from '../utils/categoriesComptables';
+import AnneeConcernee from '../components/AnneeConcernee';
 const API_URL = process.env.REACT_APP_API_URL?.replace('/api', '') || 'http://localhost:5000';
 const styles = {
   boutonPrimaire: {
@@ -429,6 +430,7 @@ function FormulaireFactureTiers({ facture, tiers, entreprise_id, onSave, onCance
       ? new Date(facture.date_echeance).toISOString().split('T')[0]
       : '',
     commentaire: facture?.commentaire || '',
+    ...(facture?.annee_concernee ? { annee_concernee: facture.annee_concernee } : {}),
     nature: natureDepuisFacture(facture)
   });
 
@@ -529,6 +531,9 @@ function FormulaireFactureTiers({ facture, tiers, entreprise_id, onSave, onCance
             <input style={styles.input} type="date" value={form.date_facture}
               onChange={e => setForm({ ...form, date_facture: e.target.value })} />
           </div>
+
+          <AnneeConcernee dateFacture={form.date_facture} value={form.annee_concernee} styles={styles}
+            onChange={a => setForm({ ...form, annee_concernee: a })} />
 
           {/* Date échéance */}
           <div>
@@ -786,6 +791,7 @@ export default function FacturesTiers() {
         montant_paye: form.montant_paye,
         mode_paiement: form.mode_paiement,
         date_facture: form.date_facture,
+        ...(form.annee_concernee !== undefined ? { annee_concernee: form.annee_concernee || null } : {}),
         date_echeance: form.date_echeance || null,
         commentaire: form.commentaire,
         nature_depense: form.nature,

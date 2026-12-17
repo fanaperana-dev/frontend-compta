@@ -4,6 +4,7 @@ import {
   aUneChargeSansStock, problemes, construirePayload, articleExact, dureeLigne
 } from '../utils/factureIntelligente';
 import { TYPES_BIEN, devinerTypeBien } from '../utils/dureesAmortissement';
+import AnneeConcernee from './AnneeConcernee';
 
 const fr = (n) => Number(n || 0).toLocaleString('fr-FR');
 const aujourdhui = () => new Date().toISOString().split('T')[0];
@@ -94,7 +95,7 @@ export default function FormulaireFactureIntelligente({ fournisseurs, articles, 
           </div>
         )}
 
-        <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr', gap: '12px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr 1fr', gap: '12px' }}>
           <div>
             <label style={styles.label}>Fournisseur *</label>
             <select style={styles.input} value={form.fournisseur_id} onChange={(e) => changerFournisseur(e.target.value)}>
@@ -102,6 +103,8 @@ export default function FormulaireFactureIntelligente({ fournisseurs, articles, 
               {fournisseurs.filter((f) => f.actif).map((f) => <option key={f.id} value={f.id}>{f.nom}</option>)}
             </select>
           </div>
+          <AnneeConcernee dateFacture={form.date_facture} value={form.annee_concernee} styles={styles}
+            onChange={(a) => maj({ annee_concernee: a })} />
           <div>
             <label style={styles.label}>Date facture *</label>
             <input style={styles.input} type="date" value={form.date_facture} onChange={(e) => maj({ date_facture: e.target.value })} />

@@ -9,6 +9,7 @@ import { categoriesEtSousCategories } from '../utils/categoriesComptables';
 import ModalClassementFacture from '../components/ModalClassementFacture';
 import { BlocTotauxFacture, estVenteDeBiens, useArticlesStock, SelecteurArticleLigne } from './factureClientCommun';
 import FormulaireFactureClient from '../components/FormulaireFactureClient';
+import AnneeConcernee from '../components/AnneeConcernee';
 
 // ré-exportés : d'autres pages (proformas…) les importent depuis ce fichier
 export { BlocTotauxFacture, estVenteDeBiens, useArticlesStock, SelecteurArticleLigne };
@@ -335,6 +336,7 @@ function FormulaireFactureMasse({ onSave, onCancel, noteDefaut, tva }) {
   
   const [form, setForm] = useState({
     mois: moisCapitalize,
+    annee_concernee: '',
     date_facture: new Date().toISOString().split('T')[0],
     description: '',
     note: noteDefaut || ''
@@ -366,6 +368,8 @@ function FormulaireFactureMasse({ onSave, onCancel, noteDefaut, tva }) {
               ))}
             </select>
           </div>
+          <AnneeConcernee dateFacture={form.date_facture} value={form.annee_concernee} styles={styles}
+            onChange={a => setForm({ ...form, annee_concernee: a })} />
           <div>
             <label style={styles.label}>Date de facturation *</label>
             <input
@@ -691,6 +695,7 @@ function changerTri(colonne) {
       entreprise_id: entreprise.id,
       date_facture: formData.date_facture,
       mois: formData.mois,
+      annee_concernee: formData.annee_concernee,
       description: formData.description || `Abonnement mensuel - ${formData.mois}`,
       note: formData.note || ''
     });

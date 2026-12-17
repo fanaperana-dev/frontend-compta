@@ -106,6 +106,7 @@ export function construirePayload(form, entreprise_id, articles, assujettie) {
     fournisseur_id: form.fournisseur_id || null,
     fournisseur: form.fournisseur,
     date_facture: form.date_facture,
+    ...(form.annee_concernee ? { annee_concernee: form.annee_concernee } : {}),
     date_echeance: form.date_echeance || null,
     commentaire: form.commentaire || '',
     montant: Number(form.montant),

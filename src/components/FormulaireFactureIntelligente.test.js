@@ -18,8 +18,11 @@ const champ = (placeholder, i = 0) => screen.getAllByPlaceholderText(placeholder
 test('facture à plusieurs catégories : contrôle du total, reste affiché, enregistrement bloqué puis permis', async () => {
   const onSave = jest.fn().mockResolvedValue({ ok: true });
   const { container } = rendre(onSave);
-  const selects = () => Array.from(container.querySelectorAll('select'));
+  const selects = () => Array.from(container.querySelectorAll('select:not([aria-label="Année concernée"])'));
   fireEvent.change(selects()[0], { target: { value: 'f1' } });
+  const annee = screen.getByLabelText('Année concernée');
+  const suivante = new Date().getFullYear() + 1;
+  fireEvent.change(annee, { target: { value: String(suivante) } });
   fireEvent.change(container.querySelector('input[type=number]'), { target: { value: '1000' } });   // montant global
   // bloc 1 : stock
   fireEvent.change(selects()[1], { target: { value: '37 - Stocks de marchandises' } });
@@ -56,6 +59,7 @@ test('facture à plusieurs catégories : contrôle du total, reste affiché, enr
   fireEvent.click(bouton);
   await waitFor(() => expect(onSave).toHaveBeenCalled());
   const payload = onSave.mock.calls[0][0];
+  expect(payload.annee_concernee).toBe(suivante);
   expect(payload.montant).toBe(1000);
   expect(payload.paiements.map((p) => p.mode)).toEqual(['Espèces', 'Mvola']);
   expect(payload.blocs[0].lignes[0].article_id).toBe('A1');            // « balais » = article existant « Balais »
@@ -67,7 +71,7 @@ test('refus du serveur : message affiché, formulaire conservé, confirmation d\
     .mockResolvedValueOnce({ ok: false, code: 'ARTICLE_PROCHE', libelle: 'Brosse', message: 'Un article très proche existe déjà.' })
     .mockResolvedValueOnce({ ok: true });
   const { container } = rendre(onSave);
-  const selects = () => Array.from(container.querySelectorAll('select'));
+  const selects = () => Array.from(container.querySelectorAll('select:not([aria-label="Année concernée"])'));
   fireEvent.change(selects()[0], { target: { value: 'f1' } });
   fireEvent.change(container.querySelector('input[type=number]'), { target: { value: '100' } });
   fireEvent.change(selects()[1], { target: { value: '37 - Stocks de marchandises' } });
