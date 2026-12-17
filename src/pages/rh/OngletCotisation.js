@@ -801,7 +801,7 @@ export default function OngletCotisation({ type }) {
                         </th>
                         <th style={{ padding: '12px', textAlign: 'right' }}>Sal. brut</th>
                         <th style={{ padding: '12px', textAlign: 'right' }}>Salarial (1%)</th>
-                        <th style={{ padding: '12px', textAlign: 'right' }}>Patronal (13%)</th>
+                        <th style={{ padding: '12px', textAlign: 'right' }}>Patronal ({type === 'OSTIE' ? '5' : '13'}%)</th>
                       </React.Fragment>
                     )
                   ))}
