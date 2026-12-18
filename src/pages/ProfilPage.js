@@ -1,3 +1,4 @@
+import { erreurMotDePasse } from '../utils/motDePasse';
 import React, { useState, useEffect } from 'react';
 import { toast } from 'react-toastify';
 import { useAuth } from '../context/AuthContext';
@@ -86,8 +87,9 @@ export default function ProfilPage() {
       toast.error('Les mots de passe ne correspondent pas.');
       return;
     }
-    if (form.nouveau_mot_de_passe.length < 6) {
-      toast.error('Le mot de passe doit contenir au moins 6 caractères.');
+    const erreurMdp = erreurMotDePasse(form.nouveau_mot_de_passe);
+    if (erreurMdp) {
+      toast.error(erreurMdp);
       return;
     }
     try {

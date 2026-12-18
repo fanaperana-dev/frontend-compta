@@ -31,6 +31,7 @@ import CabinetPage from './pages/CabinetPage';
 import SuperAdminCorrections from './pages/superadmin/SuperAdminCorrections';
 import SuperAdminImport from './pages/superadmin/SuperAdminImport';
 import SuperAdminDemandes from './pages/superadmin/SuperAdminDemandes';
+import SuperAdminSecurite from './pages/superadmin/SuperAdminSecurite';
 import SuperAdminSaisieCompta from './pages/superadmin/SuperAdminSaisieCompta';
 import ComptabiliteResultatPage from './pages/ComptabiliteResultatPage';
 import BilanPage from './pages/BilanPage';
@@ -248,6 +249,11 @@ function App() {
           <Route path="/admin/abonnements" element={
             <RouteAdmin>
               <SuperAdminAbonnements />
+            </RouteAdmin>
+          } />
+          <Route path="/admin/securite" element={
+            <RouteAdmin>
+              <SuperAdminSecurite />
             </RouteAdmin>
           } />
           <Route path="/admin/cabinets" element={

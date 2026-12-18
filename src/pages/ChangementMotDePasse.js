@@ -1,3 +1,4 @@
+import { erreurMotDePasse } from '../utils/motDePasse';
 import React, { useState } from 'react';
 import { toast } from 'react-toastify';
 import { useAuth } from '../context/AuthContext';
@@ -18,7 +19,8 @@ export default function ChangementMotDePasse({ cabinet = false }) {
   async function valider(e) {
     e.preventDefault();
     if (enCours) return;
-    if (nouveau.length < 8) return toast.error('Le nouveau mot de passe doit contenir au moins 8 caractères.');
+    const erreurMdp = erreurMotDePasse(nouveau);
+    if (erreurMdp) return toast.error(erreurMdp);
     if (nouveau !== confirmation) return toast.error('La confirmation ne correspond pas.');
     setEnCours(true);
     try {
@@ -38,7 +40,7 @@ export default function ChangementMotDePasse({ cabinet = false }) {
         <h3 style={{ color: '#004d5a', marginTop: 0 }}>Choisissez votre mot de passe</h3>
         <p style={{ fontSize: '13px', color: '#666' }}>Bonjour {utilisateur?.nom}, remplacez le mot de passe provisoire reçu par mail par le vôtre.</p>
         <input style={input} type="password" placeholder="Mot de passe provisoire" value={ancien} onChange={(e) => setAncien(e.target.value)} autoComplete="current-password" required />
-        <input style={input} type="password" placeholder="Nouveau mot de passe (8 caractères minimum)" value={nouveau} onChange={(e) => setNouveau(e.target.value)} autoComplete="new-password" required />
+        <input style={input} type="password" placeholder="Nouveau mot de passe (8 car. min., lettre + chiffre + spécial)" value={nouveau} onChange={(e) => setNouveau(e.target.value)} autoComplete="new-password" required />
         <input style={input} type="password" placeholder="Confirmer le nouveau mot de passe" value={confirmation} onChange={(e) => setConfirmation(e.target.value)} autoComplete="new-password" required />
         <button type="submit" disabled={enCours} style={{ width: '100%', background: '#004d5a', color: 'white', border: 'none', padding: '11px', borderRadius: '8px', cursor: 'pointer', fontSize: '14px' }}>
           {enCours ? 'Enregistrement…' : 'Enregistrer'}
