@@ -91,7 +91,7 @@ useEffect(() => {
       setToken(null); setEntreprise(null); setIsAdmin(false); setUtilisateur(null);
       setCabinet(response.data.cabinet);
       setUtilisateurCabinet(util);
-      return { success: true, cabinet: true };
+      return { success: true, cabinet: true, changementMdpConseille: response.data.changement_mdp_conseille === true };
     }
 
     ['token_cabinet', 'cabinet', 'utilisateur_cabinet'].forEach((k) => localStorage.removeItem(k));
@@ -107,7 +107,7 @@ useEffect(() => {
     setIsAdmin(false);
     setUtilisateur(util || null);
 
-    return { success: true };
+    return { success: true, changementMdpConseille: response.data.changement_mdp_conseille === true };
   } catch (err) {
     // Message spécial si suspendu
     if (err.response?.data?.suspendu) {

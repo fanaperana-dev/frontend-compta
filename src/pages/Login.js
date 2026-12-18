@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { toast } from 'react-toastify';
 import ArivotekIcon from '../components/ArivotekIcon';
 
 export default function Login() {
@@ -24,6 +25,9 @@ export default function Login() {
       : await connexion(email, motDePasse);
 
     if (resultat.success) {
+      if (resultat.changementMdpConseille) {
+        toast.info('Votre mot de passe n\'a pas été changé depuis plus de 6 mois : pensez à le renouveler (menu Profil).', { autoClose: 10000 });
+      }
       navigate(modeAdmin ? '/admin' : (resultat.cabinet ? '/cabinet' : '/dashboard'));
     } else {
       setErreur(resultat.message);
