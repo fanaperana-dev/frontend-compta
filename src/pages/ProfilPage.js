@@ -233,7 +233,7 @@ export default function ProfilPage() {
             </div>
           </div>
         <div>
-            <label style={styles.label}>Nouveau mot de passe</label>
+            <label style={styles.label}>Nouveau mot de passe <span style={{ fontWeight: 'normal', color: '#888', fontSize: '12px' }}>(8 caractères min., avec lettre, chiffre et caractère spécial)</span></label>
             <div style={{ position: 'relative' }}>
               <input style={{ ...styles.input, paddingRight: '40px' }}
                 type={voirNouveauMdp ? 'text' : 'password'}
@@ -248,22 +248,7 @@ export default function ProfilPage() {
             </div>
           </div>
         <div>
-            <label style={styles.label}>Nouveau mot de passe</label>
-            <div style={{ position: 'relative' }}>
-              <input style={{ ...styles.input, paddingRight: '40px' }}
-                type={voirNouveauMdp ? 'text' : 'password'}
-                value={form.nouveau_mot_de_passe}
-                onChange={e => setForm({ ...form, nouveau_mot_de_passe: e.target.value })} />
-              <button type="button" onClick={() => setVoirNouveauMdp(!voirNouveauMdp)}
-                style={{ position: 'absolute', right: '10px', top: '50%',
-                  transform: 'translateY(-50%)', background: 'none', border: 'none',
-                  cursor: 'pointer', fontSize: '16px', color: '#666' }}>
-                {voirNouveauMdp ? '🙈' : '👁️'}
-              </button>
-            </div>
-          </div>
-        <div>
-      <label style={styles.label}>Confirmer le nouveau mot de passe</label>
+      <label style={styles.label}>Retaper le nouveau mot de passe</label>
       <div style={{ position: 'relative' }}>
         <input style={{ ...styles.input, paddingRight: '40px' }}
           type={voirConfirmMdp ? 'text' : 'password'}
