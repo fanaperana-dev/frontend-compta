@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { toast } from 'react-toastify';
 import { entrepriseService } from '../../services/api';
 import useSoumission from '../../hooks/useSoumission';
+import { optionsModules } from '../../utils/optionsModules';
 
 const styles = {
   boutonPrimaire: {
@@ -43,12 +44,13 @@ const tousLesModules = [
   { key: 'fournisseurs', label: '🏭 Fournisseurs' },
   { key: 'paiements', label: '💰 Paiements (Tiers)' },
   { key: 'stocks', label: '📦 Stocks' },
-  { key: 'production', label: '🏭 Production (recettes, fabrication)' },
   { key: 'immobilisations', label: '🏗️ Immobilisations' },
   { key: 'rh', label: '👤 Ressources Humaines' },
   { key: 'journal', label: '📒 Journal' },
   { key: 'comptabilite', label: '📊 Comptabilité (Résultat/Bilan)' }
 ];
+
+const tousLesModulesEtOptions = [...tousLesModules, ...optionsModules];
 
 function FormulaireForfait({ forfait, onSave, onCancel }) {
   const { enCours: envoiEnCours, soumettre } = useSoumission();
@@ -100,7 +102,7 @@ function FormulaireForfait({ forfait, onSave, onCancel }) {
           <div>
             <label style={styles.label}>Modules inclus</label>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '8px' }}>
-              {tousLesModules.map(m => (
+              {tousLesModulesEtOptions.map(m => (
                 <label key={m.key} style={{
                   display: 'flex', alignItems: 'center', gap: '10px',
                   padding: '8px 12px', borderRadius: '8px',
@@ -217,7 +219,7 @@ export default function SuperAdminForfaits() {
             <p style={{ color: '#666', fontSize: '13px', margin: '8px 0' }}>{f.description}</p>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '15px' }}>
               {(f.modules_actifs || []).map(m => {
-                const moduleInfo = tousLesModules.find(tm => tm.key === m);
+                const moduleInfo = tousLesModulesEtOptions.find(tm => tm.key === m);
                 return (
                   <span key={m} style={{
                     fontSize: '11px', background: '#e3f2fd', color: '#1565c0',

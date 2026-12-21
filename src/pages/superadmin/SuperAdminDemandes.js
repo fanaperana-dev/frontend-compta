@@ -136,7 +136,12 @@ export default function SuperAdminDemandes() {
               <div><strong>NIF :</strong> {demandeSelectionnee.nif || '—'}</div>
               <div><strong>STAT :</strong> {demandeSelectionnee.stat || '—'}</div>
               <div><strong>Forfait :</strong> {demandeSelectionnee.forfait_souhaite}</div>
-              {demandeSelectionnee.production_en_sus && <div><strong>Production :</strong> demandée en supplément</div>}
+              <div><strong>Responsable :</strong> {[demandeSelectionnee.responsable_prenom, demandeSelectionnee.responsable_nom].filter(Boolean).join(' ') || '—'}{demandeSelectionnee.responsable_fonction ? `, ${demandeSelectionnee.responsable_fonction}` : ''}</div>
+              <div><strong>Nombre de salariés :</strong> {demandeSelectionnee.nombre_salaries ?? '—'}</div>
+              <div><strong>RCS :</strong> {demandeSelectionnee.rcs || '—'}</div>
+              <div><strong>Adresse :</strong> {demandeSelectionnee.adresse || '—'}</div>
+              {demandeSelectionnee.production_en_sus && <div><strong>Option Production :</strong> demandée</div>}
+              {demandeSelectionnee.crm_en_option && <div><strong>Option CRM :</strong> demandée</div>}
               {demandeSelectionnee.code_apporteur && <div><strong>Code apporteur :</strong> {demandeSelectionnee.code_apporteur}</div>}
               <div><strong>Activité :</strong> {demandeSelectionnee.activite} — <strong>Secteur :</strong> {libelleSecteur(demandeSelectionnee.secteur_activite) || '—'}</div>
               <div><strong>Préfixe factures :</strong> {demandeSelectionnee.prefixe_facture}</div>
@@ -266,7 +271,7 @@ export default function SuperAdminDemandes() {
                     </span>
                   </div>
                   <div style={{ fontSize: '12px', color: '#666', marginTop: '5px' }}>
-                    {d.email} • {d.telephone} • {d.ville} • Forfait : {d.forfait_souhaite}{d.production_en_sus ? ' + Production' : ''}{d.code_apporteur ? ` • Apporteur : ${d.code_apporteur}` : ''}
+                    {d.email} • {d.telephone} • {d.ville} • Forfait : {d.forfait_souhaite}{d.production_en_sus ? ' + Production' : ''}{d.crm_en_option ? ' + CRM' : ''}{d.code_apporteur ? ` • Apporteur : ${d.code_apporteur}` : ''}
                   </div>
                   <div style={{ fontSize: '11px', color: '#999', marginTop: '3px' }}>
                     {new Date(d.date_creation).toLocaleDateString('fr-FR')} à{' '}

@@ -5,6 +5,7 @@ import { toast } from 'react-toastify';
 import { entrepriseService } from '../../services/api';
 import { calculerTarifNet, ar, libelleRemise } from '../../utils/tarifEntreprise';
 import useSoumission from '../../hooks/useSoumission';
+import { optionsModules } from '../../utils/optionsModules';
 import ModalUtilisateursEntreprise from './ModalUtilisateursEntreprise';
 
 const styles = {
@@ -73,6 +74,11 @@ function FormulaireEntreprise({ entreprise, forfaits, onSave, onCancel }) {
     delai_paiement_defaut: entreprise?.delai_paiement_defaut || 30,
     info_paiement: entreprise?.info_paiement || '',
     forfait_id: entreprise?.forfait_id || '',
+    modules_options: Array.isArray(entreprise?.modules_options) ? entreprise.modules_options : [],
+    responsable_nom: entreprise?.responsable_nom || '',
+    responsable_prenom: entreprise?.responsable_prenom || '',
+    responsable_fonction: entreprise?.responsable_fonction || '',
+    nombre_salaries: entreprise?.nombre_salaries ?? '',
     tarif_mensuel: entreprise?.tarif_mensuel ?? 0,
     remise_type: entreprise?.remise_type || 'AUCUNE',
     remise_valeur: entreprise?.remise_valeur ?? 0,
@@ -118,6 +124,43 @@ function FormulaireEntreprise({ entreprise, forfaits, onSave, onCancel }) {
                 </option>
               ))}
             </select>
+          </div>
+          <div style={{ gridColumn: 'span 2', border: '1px solid #e0e0e0', borderRadius: '8px', padding: '12px', background: '#fafcfc' }}>
+            <div style={{ fontSize: '13px', fontWeight: 'bold', color: '#004d5a', marginBottom: '8px' }}>🧩 Options en plus du forfait</div>
+            <div style={{ display: 'flex', gap: '20px', flexWrap: 'wrap' }}>
+              {optionsModules.map(o => {
+                const dansForfait = (forfaits.find(f => f.id === form.forfait_id)?.modules_actifs || []).includes(o.key);
+                return (
+                  <label key={o.key} style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', cursor: dansForfait ? 'default' : 'pointer', opacity: dansForfait ? 0.6 : 1 }}>
+                    <input type="checkbox" disabled={dansForfait}
+                      checked={dansForfait || form.modules_options.includes(o.key)}
+                      onChange={() => setForm({ ...form, modules_options: form.modules_options.includes(o.key) ? form.modules_options.filter(m => m !== o.key) : [...form.modules_options, o.key] })} />
+                    {o.label}{dansForfait ? ' (déjà dans le forfait)' : ''}
+                  </label>
+                );
+              })}
+            </div>
+          </div>
+          <div style={{ gridColumn: 'span 2', border: '1px solid #e0e0e0', borderRadius: '8px', padding: '12px', background: '#fafcfc' }}>
+            <div style={{ fontSize: '13px', fontWeight: 'bold', color: '#004d5a', marginBottom: '8px' }}>✍️ Responsable (signataire du contrat)</div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+              <div>
+                <label style={styles.label}>Nom</label>
+                <input style={styles.input} value={form.responsable_nom} onChange={e => setForm({ ...form, responsable_nom: e.target.value })} />
+              </div>
+              <div>
+                <label style={styles.label}>Prénom</label>
+                <input style={styles.input} value={form.responsable_prenom} onChange={e => setForm({ ...form, responsable_prenom: e.target.value })} />
+              </div>
+              <div>
+                <label style={styles.label}>Fonction</label>
+                <input style={styles.input} value={form.responsable_fonction} onChange={e => setForm({ ...form, responsable_fonction: e.target.value })} />
+              </div>
+              <div>
+                <label style={styles.label}>Nombre de salariés</label>
+                <input style={styles.input} type="number" min="0" step="1" value={form.nombre_salaries} onChange={e => setForm({ ...form, nombre_salaries: e.target.value })} />
+              </div>
+            </div>
           </div>
           <div style={{ gridColumn: 'span 2', border: '1px solid #e0e0e0', borderRadius: '8px', padding: '12px', background: '#fafcfc' }}>
             <div style={{ fontSize: '13px', fontWeight: 'bold', color: '#004d5a', marginBottom: '8px' }}>💰 Tarif mensuel de ce client</div>
@@ -312,7 +355,8 @@ function ModalDetailEntreprise({ entreprise, forfaits, onClose, onModifier, onCh
           <div><strong>NIF :</strong> {entreprise.nif || '—'} — <strong>STAT :</strong> {entreprise.stat || '—'}</div>
           <div><strong>RCS :</strong> {entreprise.rcs || '—'} — <strong>Capital :</strong> {entreprise.capital || '—'}</div>
           <div><strong>TVA :</strong> {entreprise.assujettie_tva ? `Assujettie (${Number(entreprise.taux_tva) || 20} %)` : 'Non assujettie'} — <strong>Code adhérent OSTIE :</strong> {entreprise.code_adherent_ostie || '—'}</div>
-          <div><strong>Forfait :</strong> {forfait ? forfait.nom : 'Non défini'}</div>
+          <div><strong>Forfait :</strong> {forfait ? forfait.nom : 'Non défini'}{Array.isArray(entreprise.modules_options) && entreprise.modules_options.length > 0 ? ` + options : ${entreprise.modules_options.map(m => (optionsModules.find(o => o.key === m)?.label || m).replace(/^\S+\s/, '')).join(', ')}` : ''}</div>
+          <div><strong>Responsable :</strong> {[entreprise.responsable_prenom, entreprise.responsable_nom].filter(Boolean).join(' ') || '—'}{entreprise.responsable_fonction ? `, ${entreprise.responsable_fonction}` : ''} — <strong>Salariés :</strong> {entreprise.nombre_salaries ?? '—'}</div>
           {(() => {
             const t = calculerTarifNet(entreprise.tarif_mensuel, entreprise.remise_type, entreprise.remise_valeur);
             return (

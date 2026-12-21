@@ -71,17 +71,47 @@ const styles = {
 
 // Formules affichées si la liste n'a pas pu être chargée (la vraie liste vient des forfaits du superadmin)
 const forfaitsParDefaut = [
-  { nom: 'RH', description: 'Gestion RH, tiers, journal et dashboard' },
-  { nom: 'Client', description: 'Clients, factures, journal et tableau de bord' },
-  { nom: 'Business', description: 'Tous les modules, sauf la production' },
-  { nom: 'Pro', description: 'Formule complète : tous les modules, production comprise' }
+  { nom: 'Client', modules_actifs: ['clients', 'factures', 'journal', 'dashboard'] },
+  { nom: 'RH', modules_actifs: ['rh', 'journal', 'dashboard'] },
+  { nom: 'Business', modules_actifs: ['dashboard', 'clients', 'factures', 'fournisseurs', 'paiements', 'stocks', 'immobilisations', 'rh', 'journal', 'comptabilite'] }
 ];
 
-const LIBELLES_MODULES = {
-  dashboard: 'Tableau de bord', clients: 'Clients', factures: 'Factures', fournisseurs: 'Fournisseurs',
-  paiements: 'Paiements', stocks: 'Stocks', production: 'Production', immobilisations: 'Immobilisations',
-  rh: 'Ressources humaines', journal: 'Journal', comptabilite: 'Comptabilité'
+// Titres affichés (les noms des forfaits restent ceux du superadmin)
+const TITRES_FORMULES = { Client: 'Client uniquement', RH: 'RH uniquement', Business: 'Business — tout compris' };
+const SOUS_TITRES_FORMULES = {
+  Client: 'Pour facturer vos clients et suivre votre activité.',
+  RH: 'Pour gérer la paie et le personnel.',
+  Business: 'Tous les modules de la plateforme, à l\'exception des options Production et CRM.'
 };
+
+// Contenu de chaque module, tel qu'il est affiché dans le détail d'une formule
+const LIBELLES_MODULES = {
+  dashboard: 'Tableau de bord',
+  clients: 'Clients et fiches clients',
+  factures: 'Factures clients, proforma et avoirs',
+  fournisseurs: 'Fournisseurs et factures fournisseurs',
+  paiements: 'Paiements et tiers',
+  stocks: 'Stocks (articles, entrées, sorties, inventaire)',
+  production: 'Production',
+  crm: 'CRM',
+  immobilisations: 'Immobilisations et amortissements',
+  rh: 'Ressources humaines (paie, congés, déclarations)',
+  journal: 'Journal comptable et grand livre',
+  comptabilite: 'Comptabilité (compte de résultat, bilan, états financiers)'
+};
+// Champs obligatoires de l'étape 1 (même liste que le serveur)
+const CHAMPS_OBLIGATOIRES = [
+  ['nom', "le nom de l'entreprise"], ['responsable_nom', 'le nom du responsable'], ['responsable_prenom', 'le prénom du responsable'],
+  ['responsable_fonction', 'la fonction du responsable'], ['nombre_salaries', 'le nombre de salariés'],
+  ['nif', 'le NIF'], ['stat', 'le STAT'], ['rcs', 'le RCS'], ['email', "l'adresse e-mail"], ['telephone', 'le numéro de téléphone'], ['adresse', "l'adresse physique"]
+];
+function erreurEtape1(form) {
+  const manquants = CHAMPS_OBLIGATOIRES.filter(([c]) => String(form[c] ?? '').trim() === '').map(([, l]) => l);
+  if (manquants.length) return `Champs obligatoires manquants : ${manquants.join(', ')}.`;
+  const n = Number(String(form.nombre_salaries).replace(/\s/g, ''));
+  if (!Number.isInteger(n) || n < 0) return 'Le nombre de salariés doit être un nombre entier (0 ou plus).';
+  return null;
+}
 
 const polices = ['Arial', 'Times New Roman', 'Georgia', 'Verdana', 'Helvetica', 'Garamond', 'Trebuchet MS', 'Calibri'];
 
@@ -122,6 +152,10 @@ export default function InscriptionPage() {
     capital: '',
     adresse: '',
     ville: '',
+    responsable_nom: '',
+    responsable_prenom: '',
+    responsable_fonction: '',
+    nombre_salaries: '',
     telephone: '',
     email: '',
     site_web: '',
@@ -152,7 +186,8 @@ export default function InscriptionPage() {
     forfait_souhaite: 'Business',
     // Apporteur d'affaires (facultatif)
     code_apporteur: '',
-    production_en_sus: false
+    production_en_sus: false,
+    crm_en_option: false
   });
 
   const [fichiers, setFichiers] = useState({
@@ -162,8 +197,10 @@ export default function InscriptionPage() {
   });
 
   async function soumettre() {
-    if (!form.nom || !form.email || !form.telephone) {
-      toast.error('Nom, email et téléphone sont obligatoires.');
+    const erreur = erreurEtape1(form);
+    if (erreur) {
+      toast.error(erreur);
+      setEtape(1);
       return;
     }
 
@@ -288,8 +325,33 @@ export default function InscriptionPage() {
                 </div>
                 <ChampSecteurActivite valeur={form.secteur_activite} styleLabel={styles.label} styleChamp={styles.input}
                   onChange={v => setForm({ ...form, secteur_activite: v })} />
+                <div style={{ gridColumn: 'span 2', ...styles.section, marginBottom: 0, paddingBottom: '10px' }}>
+                  <div style={{ fontSize: '13px', fontWeight: 'bold', color: '#004d5a', marginBottom: '4px' }}>Responsable de l'entreprise (signataire du contrat) *</div>
+                  <div style={{ fontSize: '12px', color: '#666' }}>La personne qui signe le contrat de l'entreprise.</div>
+                </div>
                 <div>
-                  <label style={styles.label}>Adresse</label>
+                  <label style={styles.label}>Nom du responsable *</label>
+                  <input style={styles.input} value={form.responsable_nom}
+                    onChange={e => setForm({ ...form, responsable_nom: e.target.value })} />
+                </div>
+                <div>
+                  <label style={styles.label}>Prénom du responsable *</label>
+                  <input style={styles.input} value={form.responsable_prenom}
+                    onChange={e => setForm({ ...form, responsable_prenom: e.target.value })} />
+                </div>
+                <div>
+                  <label style={styles.label}>Fonction du responsable *</label>
+                  <input style={styles.input} value={form.responsable_fonction}
+                    onChange={e => setForm({ ...form, responsable_fonction: e.target.value })}
+                    placeholder="Ex : Gérant, Directeur général" />
+                </div>
+                <div>
+                  <label style={styles.label}>Nombre de salariés de l'entreprise *</label>
+                  <input style={styles.input} type="number" min="0" step="1" value={form.nombre_salaries}
+                    onChange={e => setForm({ ...form, nombre_salaries: e.target.value })} />
+                </div>
+                <div>
+                  <label style={styles.label}>Adresse physique *</label>
                   <input style={styles.input} value={form.adresse}
                     onChange={e => setForm({ ...form, adresse: e.target.value })} />
                 </div>
@@ -319,17 +381,17 @@ export default function InscriptionPage() {
               <h3 style={{ ...styles.sectionTitle, marginTop: '10px' }}>Informations fiscales</h3>
               <div style={styles.grid2}>
                 <div>
-                  <label style={styles.label}>NIF</label>
+                  <label style={styles.label}>NIF *</label>
                   <input style={styles.input} value={form.nif}
                     onChange={e => setForm({ ...form, nif: e.target.value.replace(/\s+/g, '') })} />
                 </div>
                 <div>
-                  <label style={styles.label}>STAT</label>
+                  <label style={styles.label}>STAT *</label>
                   <input style={styles.input} value={form.stat}
                     onChange={e => setForm({ ...form, stat: e.target.value.replace(/\s+/g, '') })} />
                 </div>
                 <div>
-                  <label style={styles.label}>RCS</label>
+                  <label style={styles.label}>RCS *</label>
                   <input style={styles.input} value={form.rcs}
                     onChange={e => setForm({ ...form, rcs: e.target.value })} />
                 </div>
@@ -546,47 +608,50 @@ export default function InscriptionPage() {
         {/* Étape 4 — Forfait */}
         {etape === 4 && (
           <div>
-            <h3 style={styles.sectionTitle}>4. Choisissez votre forfait</h3>
+            <h3 style={styles.sectionTitle}>4. Choisissez votre formule</h3>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
               {forfaits.map(f => (
                 <div key={f.nom}
-                  onClick={() => setForm({ ...form, forfait_souhaite: f.nom, production_en_sus: false })}
+                  onClick={() => setForm({ ...form, forfait_souhaite: f.nom })}
                   style={{
                     border: form.forfait_souhaite === f.nom
                       ? '2px solid #004d5a' : '2px solid #e0e0e0',
                     borderRadius: '10px', padding: '15px', cursor: 'pointer',
                     background: form.forfait_souhaite === f.nom ? '#e3f2fd' : 'white'
                   }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <strong style={{ color: '#004d5a', fontSize: '15px' }}>Formule {f.nom}</strong>
-                  </div>
+                  <strong style={{ color: '#004d5a', fontSize: '15px' }}>{TITRES_FORMULES[f.nom] || `Formule ${f.nom}`}</strong>
                   <p style={{ color: '#666', fontSize: '12px', margin: '5px 0 0 0' }}>
-                    {f.description}
+                    {SOUS_TITRES_FORMULES[f.nom] || f.description}
                   </p>
                   {Array.isArray(f.modules_actifs) && f.modules_actifs.length > 0 && (
-                    <p style={{ color: '#888', fontSize: '11px', margin: '6px 0 0 0' }}>
-                      Modules : {f.modules_actifs.map(m => LIBELLES_MODULES[m] || m).join(', ')}
-                    </p>
+                    <div style={{ marginTop: '8px' }}>
+                      <div style={{ color: '#555', fontSize: '12px', fontWeight: 'bold' }}>Contenu de la formule :</div>
+                      <ul style={{ color: '#555', fontSize: '12px', margin: '4px 0 0 0', paddingLeft: '18px' }}>
+                        {f.modules_actifs.map(m => <li key={m}>{LIBELLES_MODULES[m] || m}</li>)}
+                      </ul>
+                    </div>
                   )}
                 </div>
               ))}
             </div>
 
-            {(() => {
-              // La case n'a de sens que si le forfait choisi n'inclut pas déjà la production
-              const choisi = forfaits.find(f => f.nom === form.forfait_souhaite);
-              const inclut = Array.isArray(choisi?.modules_actifs)
-                ? choisi.modules_actifs.includes('production')
-                : form.forfait_souhaite === 'Pro';
-              if (inclut) return null;
-              return (
-                <label style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '20px', fontSize: '13px', cursor: 'pointer' }}>
-                  <input type="checkbox" checked={!!form.production_en_sus}
-                    onChange={e => setForm({ ...form, production_en_sus: e.target.checked })} />
-                  Ajouter le module Production en supplément de ma formule
-                </label>
-              );
-            })()}
+            <div style={{ marginTop: '20px', border: '1px solid #e0e0e0', borderRadius: '10px', padding: '15px' }}>
+              <div style={{ fontWeight: 'bold', color: '#004d5a', fontSize: '14px', marginBottom: '8px' }}>Options (en plus de votre formule)</div>
+              {(() => {
+                const choisi = forfaits.find(f => f.nom === form.forfait_souhaite);
+                const inclut = (m) => Array.isArray(choisi?.modules_actifs) && choisi.modules_actifs.includes(m);
+                return [
+                  ['production_en_sus', 'production', 'Production', 'recettes, ordres de fabrication, transformation des matières premières en produits finis'],
+                  ['crm_en_option', 'crm', 'CRM', 'suivi de vos prospects et de vos opportunités commerciales']
+                ].filter(([, module]) => !inclut(module)).map(([champ, , titre, detail]) => (
+                  <label key={champ} style={{ display: 'flex', alignItems: 'flex-start', gap: '8px', marginTop: '8px', fontSize: '13px', cursor: 'pointer' }}>
+                    <input type="checkbox" style={{ marginTop: '2px' }} checked={!!form[champ]}
+                      onChange={e => setForm({ ...form, [champ]: e.target.checked })} />
+                    <span><strong>{titre}</strong> — {detail}</span>
+                  </label>
+                ));
+              })()}
+            </div>
 
             <div style={{ marginTop: '20px' }}>
               <label style={styles.label}>Code apporteur (facultatif)</label>
@@ -615,9 +680,9 @@ export default function InscriptionPage() {
             <button style={{ ...styles.boutonPrimaire, width: etape === 1 ? '100%' : 'auto',
               padding: '12px 25px', marginLeft: 'auto' }}
               onClick={() => {
-                if (etape === 1 && (!form.nom.trim() || !form.email.trim() || !form.telephone.trim())) {
-                  toast.error('Nom, email et téléphone sont obligatoires.');
-                  return;
+                if (etape === 1) {
+                  const erreur = erreurEtape1(form);
+                  if (erreur) { toast.error(erreur); return; }
                 }
                 setEtape(etape + 1);
               }}>

@@ -24,7 +24,7 @@ export default function ModalUtilisateursEntreprise({ entreprise, forfaits, onCl
 
   // Onglets que cette entreprise peut réellement avoir (selon son forfait et son régime TVA)
   const forfait = (forfaits || []).find((f) => f.id === entreprise.forfait_id);
-  const modules = (forfait && forfait.modules_actifs) || [];
+  const modules = [...new Set([...((forfait && forfait.modules_actifs) || []), ...(Array.isArray(entreprise.modules_options) ? entreprise.modules_options : [])])];
   const onglets = menuItems.filter((m) => !m.proprietaire
     && (!m.module || modules.includes(m.module))
     && (!m.tva || entreprise.assujettie_tva));
