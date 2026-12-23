@@ -2,7 +2,7 @@ import { formater2Decimales } from '../utils/excel2Decimales';
 import React, { useState, useEffect } from 'react';
 import { toast } from 'react-toastify';
 import { useAuth } from '../context/AuthContext';
-import { useBanques } from '../hooks/useModesPaiement';
+import { useBanques, useOptionBanques } from '../hooks/useModesPaiement';
 import GestionComptesBancaires from '../components/GestionComptesBancaires';
 import useSoumission from '../hooks/useSoumission';
 const API_URL = process.env.REACT_APP_API_URL?.replace('/api', '') || 'http://localhost:5000';
@@ -404,6 +404,7 @@ export default function JournalPage() {
   const { entreprise } = useAuth();
   const [ongletActif, setOngletActif] = useState('BANQUE');
   const banques = useBanques(); // vide tant qu'il n'y a qu'une banque
+  const optionBanques = useOptionBanques();
   const [gestionBanques, setGestionBanques] = useState(false);
   const onglets = journaux.flatMap(j => (j.id === 'BANQUE' && banques.length
     ? banques.map(b => ({ id: b.type_journal, label: `🏦 ${b.libelle}`, description: b.banque || '' }))
@@ -416,12 +417,12 @@ export default function JournalPage() {
           Journal de trésorerie : montants <strong>TTC</strong> (argent réellement encaissé ou payé, TVA comprise).
         </div>
       )}
-      <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '8px' }}>
+      {optionBanques && <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '8px' }}>
         <button onClick={() => setGestionBanques(true)}
           style={{ padding: '6px 14px', border: '1px solid #004d5a', borderRadius: '6px', background: 'white', color: '#004d5a', cursor: 'pointer', fontSize: '13px' }}>
           🏦 Comptes bancaires
         </button>
-      </div>
+      </div>}
       {gestionBanques && <GestionComptesBancaires onClose={() => setGestionBanques(false)} />}
       {/* Onglets */}
       <div style={{

@@ -13,9 +13,17 @@ export async function chargerBanques(entrepriseId) {
   if (!cache.has(entrepriseId)) {
     cache.set(entrepriseId, fetch(`${API_URL}/api/comptes-bancaires/${entrepriseId}`, {
       headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
-    }).then((r) => r.json()).then((d) => (d.success ? d.data : [])).catch(() => []));
+    }).then((r) => r.json()).then((d) => (d.success ? d : { data: [], option_active: false })).catch(() => ({ data: [], option_active: false })));
   }
-  return cache.get(entrepriseId);
+  const d = await cache.get(entrepriseId);
+  return d.data || [];
+}
+
+/** L'option « Comptes bancaires multiples » est-elle activée pour l'entreprise ? (cochée par le superadmin) */
+export async function optionBanquesActive(entrepriseId) {
+  if (!entrepriseId) return false;
+  await chargerBanques(entrepriseId);
+  return !!(await cache.get(entrepriseId)).option_active;
 }
 
 /**
@@ -61,4 +69,17 @@ export function useBanques() {
     return () => { actif = false; window.removeEventListener('banques-modifiees', charger); };
   }, [entreprise?.id]);
   return banques.length >= 2 ? banques : [];
+}
+
+export function useOptionBanques() {
+  const { entreprise } = useAuth();
+  const [actif, setActif] = useState(false);
+  useEffect(() => {
+    let vivant = true;
+    const charger = () => optionBanquesActive(entreprise?.id).then((a) => { if (vivant) setActif(a); });
+    charger();
+    window.addEventListener('banques-modifiees', charger);
+    return () => { vivant = false; window.removeEventListener('banques-modifiees', charger); };
+  }, [entreprise?.id]);
+  return actif;
 }
