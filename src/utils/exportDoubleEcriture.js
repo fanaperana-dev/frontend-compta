@@ -34,11 +34,11 @@ export async function exporterDoubleEcriture({ entrepriseId, type, dateDebut, da
   const entete = [
     [`Écritures comptables — période : ${dateDebut ? fr(dateDebut) : 'début'} au ${dateFin ? fr(dateFin) : 'ce jour'}${libelleTiers ? ` — ${libelleTiers}` : ' — tous'}`],
     [],
-    ['Date', 'Journal', 'N° pièce', 'Tiers', 'Compte', 'Intitulé du compte', 'Libellé', 'Nature', 'Débit (Ar)', 'Crédit (Ar)'],
+    ['Date', 'Journal', 'N° facture rattachée', 'Date facture', 'Montant facture (Ar)', 'Tiers', 'Compte', 'Intitulé du compte', 'Libellé', 'Nature', 'Débit (Ar)', 'Crédit (Ar)'],
   ];
-  const corps = lignes.map((l) => [fr(l.date), l.journal, l.piece, l.tiers, l.compte, l.intitule, l.libelle, l.nature, l.debit || '', l.credit || '']);
-  const ws = XLSX.utils.aoa_to_sheet([...entete, ...corps, [], ['', '', '', '', '', '', '', 'TOTAUX', totalDebit, totalCredit]]);
-  ws['!cols'] = [{ wch: 12 }, { wch: 18 }, { wch: 16 }, { wch: 24 }, { wch: 10 }, { wch: 34 }, { wch: 44 }, { wch: 14 }, { wch: 16 }, { wch: 16 }];
+  const corps = lignes.map((l) => [fr(l.date), l.journal, l.piece, fr(l.dateFacture), l.montantFacture, l.tiers, l.compte, l.intitule, l.libelle, l.nature, l.debit || '', l.credit || '']);
+  const ws = XLSX.utils.aoa_to_sheet([...entete, ...corps, [], ['', '', '', '', '', '', '', '', '', 'TOTAUX', totalDebit, totalCredit]]);
+  ws['!cols'] = [{ wch: 12 }, { wch: 18 }, { wch: 20 }, { wch: 13 }, { wch: 18 }, { wch: 24 }, { wch: 10 }, { wch: 34 }, { wch: 44 }, { wch: 14 }, { wch: 16 }, { wch: 16 }];
   XLSX.utils.book_append_sheet(wb, ws, 'Écritures débit-crédit');
 
   XLSX.writeFile(wb, `${nomFichier}_${new Date().toLocaleDateString('fr-FR').replace(/\//g, '-')}.xlsx`);
