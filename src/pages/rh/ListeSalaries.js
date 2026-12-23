@@ -4,6 +4,7 @@ import { toast } from 'react-toastify';
 import { useAuth } from '../../context/AuthContext';
 import useSoumission from '../../hooks/useSoumission';
 import HistoriqueSalarie from './HistoriqueSalarie';
+import useModesPaiement from '../../hooks/useModesPaiement';
 const API_URL = process.env.REACT_APP_API_URL?.replace('/api', '') || 'http://localhost:5000';
 const styles = {
   boutonPrimaire: {
@@ -73,6 +74,7 @@ function couleurStatutEmploi(statut) {
 }
 
 function FormulaireSalarie({ salarie, cadre, onSave, onCancel }) {
+  const modesPaiementSalarie = useModesPaiement(['Virement bancaire', 'Espèces', 'Chèque', 'Airtel money', 'Orange money', 'Mvola']);
   const [form, setForm] = useState({
     nom: salarie?.nom || '',
     prenom: salarie?.prenom || '',
@@ -143,12 +145,7 @@ function FormulaireSalarie({ salarie, cadre, onSave, onCancel }) {
             <select style={styles.input} value={form.mode_paiement}
               onChange={e => setForm({ ...form, mode_paiement: e.target.value })}>
               <option value="">Sélectionner</option>
-              <option value="Virement bancaire">Virement bancaire</option>
-              <option value="Espèces">Espèces</option>
-              <option value="Chèque">Chèque</option>
-              <option value="Airtel money">Airtel money</option>
-              <option value="Orange money">Orange money</option>
-              <option value="Mvola">Mvola</option>
+              {modesPaiementSalarie.map(m => <option key={m} value={m}>{m}</option>)}
             </select>
           </div>
           <div>

@@ -11,6 +11,7 @@ import { BlocTotauxFacture, estVenteDeBiens, useArticlesStock, SelecteurArticleL
 import FormulaireFactureClient from '../components/FormulaireFactureClient';
 import AnneeConcernee from '../components/AnneeConcernee';
 import { pdfEnCours, avancementPdf } from '../utils/pdfEnCours';
+import useModesPaiement from '../hooks/useModesPaiement';
 
 // ré-exportés : d'autres pages (proformas…) les importent depuis ce fichier
 export { BlocTotauxFacture, estVenteDeBiens, useArticlesStock, SelecteurArticleLigne };
@@ -107,7 +108,7 @@ function FormulairePaiement({ facture, onSave, onCancel }) {
     date_encaissement: new Date().toISOString().split('T')[0]
   });
   const [fichierJustificatif, setFichierJustificatif] = useState(null);
-  const modesPaiement = [
+  const modesPaiement = useModesPaiement([
     'Virement bancaire',
     'Carte bancaire',
     'Chèque',
@@ -116,7 +117,7 @@ function FormulairePaiement({ facture, onSave, onCancel }) {
     'Orange money',
     'Mvola',
     
-    'Autre' ];
+    'Autre' ]);
 
   function handleTypePaiement(type) {
     setForm({

@@ -2,6 +2,8 @@ import { formater2Decimales } from '../utils/excel2Decimales';
 import React, { useState, useEffect } from 'react';
 import { toast } from 'react-toastify';
 import { useAuth } from '../context/AuthContext';
+import { useBanques } from '../hooks/useModesPaiement';
+import GestionComptesBancaires from '../components/GestionComptesBancaires';
 import useSoumission from '../hooks/useSoumission';
 const API_URL = process.env.REACT_APP_API_URL?.replace('/api', '') || 'http://localhost:5000';
 const styles = {
@@ -40,6 +42,7 @@ const journaux = [
 function OngletJournal({ typeJournal }) {
   const { enCours: envoiEnCours, soumettre } = useSoumission();
   const { entreprise } = useAuth();
+  const banquesSup = useBanques().filter(b => b.numero_ordre >= 2);
   const [operations, setOperations] = useState([]);
   const [loading, setLoading] = useState(true);
   const [dateDebut, setDateDebut] = useState('');
@@ -109,6 +112,7 @@ function OngletJournal({ typeJournal }) {
     if (data.success && data.data) {
       const soldes = { BANQUE: 0, CAISSE: 0, MVOLA: 0, ORANGE: 0, AIRTEL: 0, ASSOCIE: 0, ESPECES: 0 };
       data.data.forEach(s => { soldes[s.type_journal] = Number(s.solde_ouverture); });
+      banquesSup.forEach(b => { if (soldes[b.type_journal] === undefined) soldes[b.type_journal] = 0; });
       setSoldesOuverture(soldes);
     }
   } catch (err) {
@@ -226,13 +230,14 @@ async function sauvegarderSoldesOuverture() {
               { key: 'ORANGE', label: '📱 Orange Money' },
               { key: 'AIRTEL', label: '📱 Airtel Money' },
               { key: 'ASSOCIE', label: '👤 Associé' },
-              { key: 'ESPECES', label: '💶 Espèces' }
+              { key: 'ESPECES', label: '💶 Espèces' },
+              ...banquesSup.map(b => ({ key: b.type_journal, label: `🏦 ${b.libelle}` }))
             ].map(({ key, label }) => (
                <div key={key} style={{ display: 'flex', alignItems: 'center', gap: '15px' }}>
                 <label style={{ ...styles.label, margin: 0, width: '150px' }}>{label}</label>
                 <input style={{ ...styles.input, width: '200px' }}
                   type="number"
-                  value={soldesOuverture[key]}
+                  value={soldesOuverture[key] || 0}
                   onChange={e => setSoldesOuverture({
                     ...soldesOuverture, [key]: Number(e.target.value)
                   })} />
@@ -398,6 +403,11 @@ async function sauvegarderSoldesOuverture() {
 export default function JournalPage() {
   const { entreprise } = useAuth();
   const [ongletActif, setOngletActif] = useState('BANQUE');
+  const banques = useBanques(); // vide tant qu'il n'y a qu'une banque
+  const [gestionBanques, setGestionBanques] = useState(false);
+  const onglets = journaux.flatMap(j => (j.id === 'BANQUE' && banques.length
+    ? banques.map(b => ({ id: b.type_journal, label: `🏦 ${b.libelle}`, description: b.banque || '' }))
+    : [j]));
 
   return (
     <div>
@@ -406,12 +416,19 @@ export default function JournalPage() {
           Journal de trésorerie : montants <strong>TTC</strong> (argent réellement encaissé ou payé, TVA comprise).
         </div>
       )}
+      <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '8px' }}>
+        <button onClick={() => setGestionBanques(true)}
+          style={{ padding: '6px 14px', border: '1px solid #004d5a', borderRadius: '6px', background: 'white', color: '#004d5a', cursor: 'pointer', fontSize: '13px' }}>
+          🏦 Comptes bancaires
+        </button>
+      </div>
+      {gestionBanques && <GestionComptesBancaires onClose={() => setGestionBanques(false)} />}
       {/* Onglets */}
       <div style={{
         display: 'flex', gap: '0', marginBottom: '20px',
         borderBottom: '2px solid #e0e0e0', overflowX: 'auto'
       }}>
-        {journaux.map(j => (
+        {onglets.map(j => (
           <button key={j.id} onClick={() => setOngletActif(j.id)}
             style={{
               padding: '12px 20px', border: 'none', whiteSpace: 'nowrap',

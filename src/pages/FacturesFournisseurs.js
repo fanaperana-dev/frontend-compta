@@ -6,6 +6,7 @@ import useSoumission from '../hooks/useSoumission';
 import ModalClassementFacture from '../components/ModalClassementFacture';
 import ModalClassementLignes from '../components/ModalClassementLignes';
 import FormulaireFactureIntelligente from '../components/FormulaireFactureIntelligente';
+import useModesPaiement from '../hooks/useModesPaiement';
 
 const API_URL = process.env.REACT_APP_API_URL?.replace('/api', '') || 'http://localhost:5000';
 const styles = {
@@ -226,7 +227,7 @@ export const categoriesDepenses = {
   '67 - Éléments extraordinaires (charges)': []
 };
 
-const modesPaiement = [
+const MODES_PAIEMENT_BASE = [
     'Virement bancaire',
     'Carte bancaire',
     'Chèque',
@@ -344,6 +345,7 @@ function ModalAjouterPJ({ facture, onClose, onUpload }) {
 }
 // Page principale Factures Fournisseurs
 export default function FacturesFournisseurs() {
+  const modesPaiement = useModesPaiement(MODES_PAIEMENT_BASE);
   const { enCours: envoiEnCours, soumettre } = useSoumission();
   const { entreprise } = useAuth();
   const [regimeTva, setRegimeTva] = useState({ assujettie: false, taux: 20 });

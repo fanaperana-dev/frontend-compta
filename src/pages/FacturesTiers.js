@@ -6,6 +6,7 @@ import useSoumission from '../hooks/useSoumission';
 import ModalClassementFacture from '../components/ModalClassementFacture';
 import { categoriesEtSousCategories } from '../utils/categoriesComptables';
 import AnneeConcernee from '../components/AnneeConcernee';
+import useModesPaiement, { useBanques } from '../hooks/useModesPaiement';
 const API_URL = process.env.REACT_APP_API_URL?.replace('/api', '') || 'http://localhost:5000';
 const styles = {
   boutonPrimaire: {
@@ -312,7 +313,7 @@ function natureDepuisFacture(f) {
 
 const aujourdhui = () => new Date().toLocaleDateString('en-CA'); // AAAA-MM-JJ, date locale de l'utilisateur
 
-const modesPaiement = [
+const MODES_PAIEMENT_BASE = [
     'Virement bancaire',
     'Carte bancaire',
     'Chèque',
@@ -412,6 +413,8 @@ function ModalAjouterPJ({ facture, onClose, onUpload }) {
 }
 
 function FormulaireFactureTiers({ facture, tiers, entreprise_id, onSave, onCancel }) {
+  const banques = useBanques(); // plusieurs banques : une ligne « Dépenses / Recettes Banque n°N – … » par compte
+  const modesPaiement = useModesPaiement(MODES_PAIEMENT_BASE);
   const [enCours, setEnCours] = useState(false);
   const [form, setForm] = useState({
     tiers_id: facture?.tiers_id || '',
@@ -584,7 +587,7 @@ function FormulaireFactureTiers({ facture, tiers, entreprise_id, onSave, onCance
               onChange={e => setForm({ ...form, depense: e.target.value })}>
               <option value="">Sélectionner</option>
               {[
-                'Dépenses banque',
+                ...(banques.length ? banques.map(b => `Dépenses ${b.mode_paiement}`) : ['Dépenses banque']),
                 'Dépenses caisse',
                 'Dépenses Mvola',
                 'Dépenses Orange money',
@@ -603,7 +606,7 @@ function FormulaireFactureTiers({ facture, tiers, entreprise_id, onSave, onCance
               onChange={e => setForm({ ...form, recette: e.target.value })}>
               <option value="">Sélectionner</option>
               {[
-                'Recettes banque',
+                ...(banques.length ? banques.map(b => `Recettes ${b.mode_paiement}`) : ['Recettes banque']),
                 'Recette caisse',
                 'Recette Mvola',
                 'Recette Orange money',
@@ -731,6 +734,7 @@ function FormulaireFactureTiers({ facture, tiers, entreprise_id, onSave, onCance
 
 
 export default function FacturesTiers() {
+  const modesPaiement = useModesPaiement(MODES_PAIEMENT_BASE);
   const { enCours: envoiEnCours, soumettre } = useSoumission();
   const { entreprise } = useAuth();
   const [factures, setFactures] = useState([]);
