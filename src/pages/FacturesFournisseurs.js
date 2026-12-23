@@ -6,6 +6,7 @@ import useSoumission from '../hooks/useSoumission';
 import ModalClassementFacture from '../components/ModalClassementFacture';
 import ModalClassementLignes from '../components/ModalClassementLignes';
 import FormulaireFactureIntelligente from '../components/FormulaireFactureIntelligente';
+import { exporterDoubleEcriture, dansPeriode, ChampsPeriode } from '../utils/exportDoubleEcriture';
 
 const API_URL = process.env.REACT_APP_API_URL?.replace('/api', '') || 'http://localhost:5000';
 const styles = {
@@ -353,6 +354,8 @@ export default function FacturesFournisseurs() {
   const [filtreStatut, setFiltreStatut] = useState('TOUS');
   const [filtreFournisseur, setFiltreFournisseur] = useState('');
   const [recherche, setRecherche] = useState('');
+  const [dateDebut, setDateDebut] = useState('');
+  const [dateFin, setDateFin] = useState('');
   const [page, setPage] = useState(1);
   const parPage = 20;
   const [modalOuvert, setModalOuvert] = useState(null);
@@ -491,13 +494,27 @@ export default function FacturesFournisseurs() {
     }
   }
 
+  async function exporterExcel() {
+    const operations = facturesFiltrees.map(f => ({ 'N° Facture': f.numero || '', 'Fournisseur': f.fournisseur || '', 'Date facture': f.date_facture ? new Date(f.date_facture).toLocaleDateString('fr-FR') : '', 'Date échéance': f.date_limite ? new Date(f.date_limite).toLocaleDateString('fr-FR') : '', 'Montant (Ar)': f.montant || 0, 'Montant payé (Ar)': f.montant_paye || 0, 'Reste (Ar)': Math.max(0, (Number(f.montant) || 0) - (Number(f.montant_paye) || 0)), 'Statut': f.statut || '', 'Mode paiement': f.mode_paiement || '', 'Date paiement': f.date_paiement ? new Date(f.date_paiement).toLocaleDateString('fr-FR') : '' }));
+    try {
+      const nb = await exporterDoubleEcriture({
+        entrepriseId: entreprise.id, type: 'fournisseur', dateDebut, dateFin, tiers: filtreFournisseur,
+        libelleTiers: filtreFournisseur, operations, nomFichier: 'Factures_fournisseurs',
+      });
+      toast.success(`Export Excel téléchargé (${nb} écritures) !`);
+    } catch (err) {
+      toast.error(`Export impossible : ${err.message}`);
+    }
+  }
+
   const facturesFiltrees = factures.filter(f => {
     const matchStatut = filtreStatut === 'TOUS' || f.statut === filtreStatut;
     const matchFournisseur = !filtreFournisseur || f.fournisseur === filtreFournisseur;
+    const matchPeriode = dansPeriode(f.date_facture, dateDebut, dateFin);
     const matchRecherche = !recherche ||
       f.fournisseur?.toLowerCase().includes(recherche.toLowerCase()) ||
       f.numero?.toLowerCase().includes(recherche.toLowerCase());
-    return matchStatut && matchFournisseur && matchRecherche;
+    return matchStatut && matchFournisseur && matchPeriode && matchRecherche;
   });
 
   const totalPages = Math.ceil(facturesFiltrees.length / parPage);
@@ -699,6 +716,8 @@ export default function FacturesFournisseurs() {
               ))}
             </select>
           </div>
+          <ChampsPeriode dateDebut={dateDebut} dateFin={dateFin} setDateDebut={setDateDebut} setDateFin={setDateFin} styles={styles} setPage={setPage} />
+          <button style={{ ...styles.boutonSecondaire, color: '#2e7d32', borderColor: '#2e7d32' }} onClick={exporterExcel}>📊 Excel</button>
         </div>
 
         {/* Filtres statut */}

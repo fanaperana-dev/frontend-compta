@@ -11,6 +11,7 @@ import { BlocTotauxFacture, estVenteDeBiens, useArticlesStock, SelecteurArticleL
 import FormulaireFactureClient from '../components/FormulaireFactureClient';
 import AnneeConcernee from '../components/AnneeConcernee';
 import { pdfEnCours, avancementPdf } from '../utils/pdfEnCours';
+import { exporterDoubleEcriture, dansPeriode, ChampsPeriode } from '../utils/exportDoubleEcriture';
 
 // ré-exportés : d'autres pages (proformas…) les importent depuis ce fichier
 export { BlocTotauxFacture, estVenteDeBiens, useArticlesStock, SelecteurArticleLigne };
@@ -603,6 +604,8 @@ export default function Factures() {
   const [filtreStatut, setFiltreStatut] = useState('TOUS');
   const [filtreClient, setFiltreClient] = useState('');
   const [filtreMois, setFiltreMois] = useState('');
+  const [dateDebut, setDateDebut] = useState('');
+  const [dateFin, setDateFin] = useState('');
   const [page, setPage] = useState(1);
   const parPage = 20;
   const [recherche, setRecherche] = useState('');
@@ -969,10 +972,8 @@ async function imprimerSelection() {
   }
 }
 
-function exporterExcel() {
-  const XLSX = require('xlsx');
-
-  const donnees = facturesFiltrees.map(f => ({
+async function exporterExcel() {
+  const operations = facturesFiltrees.map(f => ({
     'N° Facture': f.numero_facture,
     'Client': f.nom_client,
     'Email': f.email_client || '',
@@ -986,22 +987,16 @@ function exporterExcel() {
     'Mode paiement': f.mode_paiement || '',
     'Date paiement': f.date_paiement ? new Date(f.date_paiement).toLocaleDateString('fr-FR') : ''
   }));
-
-  const ws = XLSX.utils.json_to_sheet(donnees);
-
-  formater2Decimales(ws);
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, 'Factures');
-
-  // Ajuster la largeur des colonnes
-  ws['!cols'] = [
-    { wch: 15 }, { wch: 25 }, { wch: 30 }, { wch: 12 },
-    { wch: 15 }, { wch: 15 }, { wch: 18 }, { wch: 18 },
-    { wch: 15 }, { wch: 15 }, { wch: 20 }, { wch: 15 }
-  ];
-
-  XLSX.writeFile(wb, `Factures_${new Date().toLocaleDateString('fr-FR').replace(/\//g, '-')}.xlsx`);
-  toast.success('Export Excel téléchargé !');
+  try {
+    const nb = await exporterDoubleEcriture({
+      entrepriseId: entreprise.id, type: 'client', dateDebut, dateFin, tiers: filtreClient,
+      libelleTiers: filtreClient ? (clients.find(c => c.id === filtreClient) || {}).nom : '',
+      operations, nomFichier: 'Factures_clients',
+    });
+    toast.success(`Export Excel téléchargé (${nb} écritures) !`);
+  } catch (err) {
+    toast.error(`Export impossible : ${err.message}`);
+  }
 }
 
 function exporterCSV() {
@@ -1047,11 +1042,12 @@ function exporterCSV() {
   const matchStatut = filtreStatut === 'TOUS' || f.statut === filtreStatut;
   const matchClient = !filtreClient || f.client_id === filtreClient;
   const matchMois = !filtreMois || f.mois === filtreMois;
+  const matchPeriode = dansPeriode(f.date_facture, dateDebut, dateFin);
   const matchRecherche =
     !recherche ||
     f.numero_facture?.toLowerCase().includes(recherche.toLowerCase()) ||
     f.nom_client?.toLowerCase().includes(recherche.toLowerCase());
-  return matchStatut && matchClient && matchMois && matchRecherche;
+  return matchStatut && matchClient && matchMois && matchPeriode && matchRecherche;
 }).sort((a, b) => {
   let valA = a[triColonne] || '';
   let valB = b[triColonne] || '';
@@ -1230,6 +1226,7 @@ function exporterCSV() {
     ))}
   </select>
 </div>
+          <ChampsPeriode dateDebut={dateDebut} dateFin={dateFin} setDateDebut={setDateDebut} setDateFin={setDateFin} styles={styles} setPage={setPage} />
         </div>
 
         {/* Filtres statut */}
