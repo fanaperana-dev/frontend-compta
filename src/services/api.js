@@ -382,6 +382,13 @@ export const mailService = {
   envoyerFacturesMasse: (entreprise_id) =>
     api.post('/mails/factures-masse', { entreprise_id }),
 
+  // Envoi en arrière-plan avec suivi d'avancement (facture_ids facultatif : sinon toutes les factures « Créées »)
+  demarrerEnvoiMasse: (entreprise_id, facture_ids) =>
+    api.post('/mails/factures-masse/demarrer', { entreprise_id, facture_ids }),
+
+  etatEnvoiMasse: (tacheId, entrepriseId) =>
+    api.get(`/mails/factures-masse/etat/${tacheId}`, { params: { entreprise_id: entrepriseId } }),
+
   envoyerRelance: (data) =>
     api.post('/mails/relance', data),
 
