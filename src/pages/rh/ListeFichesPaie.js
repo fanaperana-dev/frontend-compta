@@ -3,6 +3,7 @@ import React, { useState, useEffect } from 'react';
 import { toast } from 'react-toastify';
 import { repartirParSemaines, heuresExonereesIrsa, HS_MAX_PAR_SEMAINE } from '../../utils/heuresSup';
 import { useAuth } from '../../context/AuthContext';
+import { useAvertirAvantQuitter } from '../../utils/avertirAvantQuitter';
 import { appliquerExcelPaie, lireFichierExcel, telechargerMatricePaie } from '../../utils/importPaieExcel';
 const API_URL = process.env.REACT_APP_API_URL?.replace('/api', '') || 'http://localhost:5000';
 
@@ -105,6 +106,9 @@ function joursTravailles(joursMois, conge, absence, justifiee) {
 }
 
 // Composant création en masse
+// Au-delà, seules les premières lignes sont affichées (le navigateur ramerait) ; toutes sont créées.
+const LIMITE_AFFICHAGE_MASSE = 120;
+
 function FormulaireMasse({ salaries, onSave, onCancel }) {
   const { entreprise, moduleActif } = useAuth();
   const importExcelActif = moduleActif('import_excel_rh'); // option activée par le superadmin (absente par défaut)
@@ -317,7 +321,7 @@ function FormulaireMasse({ salaries, onSave, onCancel }) {
               </tr>
             </thead>
             <tbody>
-              {lignes.map((ligne, i) => {
+              {lignes.slice(0, LIMITE_AFFICHAGE_MASSE).map((ligne, i) => {
                 const estStage = ligne.type_contrat === 'STAGE';
                 const colonnes = estStage ? colonnesStage : colonnesNormales;
                 const bgRow = i % 2 === 0 ? 'white' : '#f9f9f9';
@@ -380,6 +384,12 @@ function FormulaireMasse({ salaries, onSave, onCancel }) {
                  </tr>
              );
   })}
+            {lignes.length > LIMITE_AFFICHAGE_MASSE && (
+                <tr><td colSpan={30} style={{ padding: '10px', background: '#fff8e1', fontSize: '13px' }}>
+                  ℹ️ Seules les {LIMITE_AFFICHAGE_MASSE} premières lignes sont affichées pour que la page reste fluide.
+                  Les {lignes.length} salariés seront bien tous créés (valeurs importées de l'Excel comprises).
+                </td></tr>
+              )}
             </tbody>
           </table>
         </div>
@@ -1039,9 +1049,74 @@ function ModalAjouterPJFiche({ fiche, onClose, onUpload }) {
     </div>
   );
 }
+
+
+// Bandeau fixe : avancement + consigne de rester sur la page quand c'est nécessaire
+function BandeauOperation({ operation: op }) {
+  const total = op.total || 0;
+  const fait = op.phase === 'PDF et mails aux salariés' ? (op.pdf_faits || 0) : (op.traitees || 0);
+  const base = op.phase === 'PDF et mails aux salariés' ? (op.total_pdf || 0) : total;
+  const pct = base ? Math.min(100, Math.round((fait / base) * 100)) : 0;
+  return (
+    <div style={{ position: 'fixed', bottom: 16, left: '50%', transform: 'translateX(-50%)', zIndex: 3000, width: 'min(560px, 92vw)',
+      background: '#fff', border: '2px solid #2e7d32', borderRadius: 10, padding: '12px 16px', boxShadow: '0 4px 18px rgba(0,0,0,.25)' }}>
+      <div style={{ fontWeight: 'bold', color: '#1b5e20' }}>
+        {op.libelle} — {op.phase ? `${op.phase} : ` : ''}{fait} / {base || '…'}
+      </div>
+      <div style={{ height: 8, background: '#e0e0e0', borderRadius: 4, margin: '8px 0' }}>
+        <div style={{ height: 8, width: `${pct}%`, background: '#2e7d32', borderRadius: 4, transition: 'width .4s' }} />
+      </div>
+      <div style={{ fontSize: 13, color: op.cote_serveur ? '#37474f' : '#c62828', fontWeight: op.cote_serveur ? 'normal' : 'bold' }}>
+        {op.cote_serveur
+          ? '⏳ Le traitement se poursuit sur le serveur. Reste sur cette page pour suivre l’avancement et voir le bilan (si tu quittes, le traitement continue mais tu ne verras pas le bilan).'
+          : '⚠️ Ne quitte pas cette page et ne ferme pas l’onglet : le traitement est en cours et s’arrêterait.'}
+      </div>
+      {(op.erreurs > 0) && <div style={{ fontSize: 12, color: '#c62828', marginTop: 4 }}>{op.erreurs} fiche(s) en erreur jusqu’ici.</div>}
+    </div>
+  );
+}
+
+// Paiement en masse des brouillons : le moyen de paiement est celui enregistré sur la fiche salarié
+function ModalPaiementMasse({ fiches, salaries, onSave, onCancel }) {
+  const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
+  const [enCours, setEnCours] = useState(false);
+  const modeDe = (f) => f.mode_paiement || salaries.find(s => s.id === f.salarie_id)?.mode_paiement || '';
+  const sansMode = fiches.filter(f => !modeDe(f));
+  return (
+    <div style={styles.modal}>
+      <div style={{ ...styles.modalContent, width: '520px' }}>
+        <h3 style={{ color: '#004d5a', marginTop: 0 }}>💰 Payer {fiches.length} fiche(s) en brouillon</h3>
+        <div style={{ background: '#e3f2fd', borderRadius: 8, padding: 10, fontSize: 13, marginBottom: 12 }}>
+          Chaque fiche est payée avec le moyen de paiement enregistré dans la fiche du salarié. Les PDF avec tampon sont générés
+          et envoyés par mail au fil de l’eau, après le paiement. Reste sur la page pendant le traitement.
+        </div>
+        {sansMode.length > 0 && (
+          <div style={{ background: '#fff3e0', borderRadius: 8, padding: 10, fontSize: 13, marginBottom: 12 }}>
+            ⚠️ {sansMode.length} fiche(s) sans moyen de paiement seront laissées en brouillon :{' '}
+            {sansMode.slice(0, 5).map(f => f.matricule).join(', ')}{sansMode.length > 5 ? '…' : ''}
+          </div>
+        )}
+        <label style={styles.label}>Date de paiement</label>
+        <input style={styles.input} type="date" value={date} onChange={e => setDate(e.target.value)} />
+        <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 20 }}>
+          <button style={styles.boutonSecondaire} onClick={onCancel} disabled={enCours}>Annuler</button>
+          <button style={{ ...styles.boutonPrimaire, opacity: enCours ? 0.6 : 1 }} disabled={enCours || fiches.length === 0}
+            onClick={async () => { setEnCours(true); await onSave(date, fiches.map(f => f.id)); setEnCours(false); }}>
+            {enCours ? '⏳ Démarrage…' : `✅ Payer ${fiches.length} fiche(s)`}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
 // Page principale
 export default function ListeFichesPaie() {
-  const { entreprise } = useAuth();
+  const { entreprise, moduleActif } = useAuth();
+  const importExcelActif = moduleActif('import_excel_rh'); // option création/paiement en masse
+  // Opération en cours : { type, libelle, etat, total, traitees, ..., cote_serveur }
+  const [operation, setOperation] = useState(null);
+  const [modalPaiementMasse, setModalPaiementMasse] = useState(false);
+  useAvertirAvantQuitter(!!operation && operation.etat === 'EN_COURS');
   const [fiches, setFiches] = useState([]);
   const [salaries, setSalaries] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -1120,12 +1195,81 @@ export default function ListeFichesPaie() {
     }
   }
 
+  const enteteAuth = () => ({ 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('token')}` });
+
+  // Suit une tâche de fond du serveur (toutes les 1,5 s) jusqu'à sa fin ; renvoie son dernier état.
+  async function suivreTache(tache_id, type, libelle) {
+    setOperation({ type, libelle, etat: 'EN_COURS', cote_serveur: true, total: 0, traitees: 0 });
+    for (;;) {
+      await new Promise(r => setTimeout(r, 1500));
+      let data;
+      try {
+        const res = await fetch(`${API_URL}/api/rh/taches/${tache_id}?entreprise_id=${entreprise.id}`, { headers: enteteAuth() });
+        data = await res.json();
+      } catch { continue; } // coupure réseau brève : on réessaie
+      if (!data.success) { setOperation(null); throw new Error(data.message || 'Suivi introuvable.'); }
+      setOperation({ type, libelle, cote_serveur: true, ...data });
+      if (data.etat !== 'EN_COURS') { setOperation(null); return data; }
+    }
+  }
+
+  async function creerFichesMasseServeur(config, lignes) {
+    const res = await fetch(`${API_URL}/api/rh/fiches-paie/masse/demarrer`, {
+      method: 'POST', headers: enteteAuth(),
+      body: JSON.stringify({ entreprise_id: entreprise.id, mois: config.mois, annee: config.annee, date_paiement: config.date_paiement, mode_paiement: config.mode_paiement, fiches: lignes })
+    });
+    if (res.status === 404) return null; // serveur pas encore à jour : ancienne méthode
+    const data = await res.json();
+    if (!data.success) throw new Error(data.message || 'Impossible de démarrer la création.');
+    if (data.deja_en_cours) toast.info('Une création en masse était déjà en cours : voici son avancement.');
+    const fin = await suivreTache(data.tache_id, 'CREATION', '🧾 Création des fiches de paie');
+    if (fin.etat === 'ECHEC') throw new Error(fin.message || 'La création a échoué.');
+    const r = fin.resultats || {};
+    return { creees: r.creees?.length || 0, ignorees: r.ignorees?.length || 0, erreurs: r.erreurs || [] };
+  }
+
+  async function payerBrouillonsMasse(date_paiement, ids) {
+    try {
+      const res = await fetch(`${API_URL}/api/rh/fiches-paie/payer-masse/demarrer`, {
+        method: 'POST', headers: enteteAuth(),
+        body: JSON.stringify({ entreprise_id: entreprise.id, fiche_ids: ids, date_paiement })
+      });
+      const data = await res.json();
+      if (!data.success) throw new Error(data.message || 'Impossible de démarrer le paiement.');
+      setModalPaiementMasse(false);
+      setSelection([]);
+      const fin = await suivreTache(data.tache_id, 'PAIEMENT', '💰 Paiement des fiches');
+      if (fin.etat === 'ECHEC') throw new Error(fin.message || 'Le paiement a échoué.');
+      const r = fin.resultats || {};
+      toast.success(`${r.payees?.length || 0} fiche(s) payée(s).`);
+      if (r.ignorees?.length) toast.info(`${r.ignorees.length} fiche(s) ignorée(s) (non brouillon).`);
+      if (r.erreurs?.length) toast.error(`${r.erreurs.length} fiche(s) laissée(s) en brouillon : ${r.erreurs.slice(0, 3).map(e => `${e.fiche} (${e.raison})`).join(' ; ')}${r.erreurs.length > 3 ? '…' : ''}`, { autoClose: false });
+      if (r.pdf_erreurs?.length) toast.warn(`${r.pdf_erreurs.length} PDF/mail à refaire (le paiement est bien enregistré) : ouvre la fiche et régénère le PDF.`, { autoClose: false });
+      chargerDonnees();
+    } catch (err) {
+      toast.error(err.message || 'Erreur paiement en masse.');
+      chargerDonnees();
+    }
+  }
+
   async function creerFichesMasse(config, lignes) {
     try {
+      if (importExcelActif) {
+        const bilan = await creerFichesMasseServeur(config, lignes);
+        if (bilan) {
+          toast.success(`${bilan.creees} fiche(s) créée(s) !`);
+          if (bilan.ignorees > 0) toast.info(`${bilan.ignorees} ignorée(s) (déjà existantes).`);
+          if (bilan.erreurs.length > 0) toast.error(`${bilan.erreurs.length} erreur(s) : ${bilan.erreurs.slice(0, 3).map(e => e.salarie).join(', ')}${bilan.erreurs.length > 3 ? '…' : ''}`);
+          setModalOuvert(null);
+          chargerDonnees();
+          return;
+        }
+      }
       // Par paquets de 40 : une grosse entreprise (centaines de salariés) ne dépasse pas le délai d'une requête
       const TAILLE = 40;
       const total = { creees: 0, ignorees: 0, erreurs: [] };
       const idToast = lignes.length > TAILLE ? toast.loading(`Création des fiches : 0 / ${lignes.length}`) : null;
+      if (lignes.length > TAILLE) setOperation({ type: 'CREATION', libelle: '🧾 Création des fiches de paie', etat: 'EN_COURS', cote_serveur: false, total: lignes.length, traitees: 0 });
       for (let i = 0; i < lignes.length; i += TAILLE) {
         const res = await fetch(`${API_URL}/api/rh/fiches-paie/masse`, {
           method: 'POST',
@@ -1145,6 +1289,7 @@ export default function ListeFichesPaie() {
         const data = await res.json();
         if (!data.success) {
           if (idToast) toast.dismiss(idToast);
+          setOperation(null);
           throw new Error(`${data.message || 'Erreur création en masse.'}${i > 0 ? ` (${total.creees} fiche(s) déjà créée(s) : relance pour les autres, les fiches existantes sont ignorées)` : ''}`);
         }
         const r = data.resultats;
@@ -1152,7 +1297,9 @@ export default function ListeFichesPaie() {
         total.ignorees += r.ignorees?.length || 0;
         total.erreurs.push(...(r.erreurs || []));
         if (idToast) toast.update(idToast, { render: `Création des fiches : ${Math.min(i + TAILLE, lignes.length)} / ${lignes.length}` });
+        setOperation(op => op && { ...op, traitees: Math.min(i + TAILLE, lignes.length) });
       }
+      setOperation(null);
       if (idToast) toast.dismiss(idToast);
       toast.success(`${total.creees} fiche(s) créée(s) !`);
       if (total.ignorees > 0) toast.info(`${total.ignorees} ignorée(s) (déjà existantes).`);
@@ -1160,6 +1307,7 @@ export default function ListeFichesPaie() {
       setModalOuvert(null);
       chargerDonnees();
     } catch (err) {
+      setOperation(null);
       toast.error(err.message || 'Erreur création en masse.');
     }
   }
@@ -1458,6 +1606,15 @@ export default function ListeFichesPaie() {
           onCancel={() => setModalOuvert(null)}
         />
       )}
+      {modalPaiementMasse && (
+        <ModalPaiementMasse
+          fiches={fiches.filter(f => selection.includes(f.id) && f.statut === 'BROUILLON')}
+          salaries={salaries}
+          onSave={payerBrouillonsMasse}
+          onCancel={() => setModalPaiementMasse(false)}
+        />
+      )}
+      {operation && <BandeauOperation operation={operation} />}
       {modalPaiement && (
         <ModalPaiementFiche
           fiches={
@@ -1536,6 +1693,20 @@ export default function ListeFichesPaie() {
               {/* boutons télécharger et imprimer existants */}
             </>
     )}
+          {importExcelActif && (
+            <>
+              <button style={styles.boutonSecondaire}
+                onClick={() => setSelection(fichesFiltrees.filter(f => f.statut === 'BROUILLON').map(f => f.id))}>
+                ☑️ Tous les brouillons ({fichesFiltrees.filter(f => f.statut === 'BROUILLON').length})
+              </button>
+              {selection.some(id => fiches.find(f => f.id === id)?.statut === 'BROUILLON') && (
+                <button style={{ ...styles.boutonSecondaire, color: '#2e7d32', borderColor: '#2e7d32', fontWeight: 'bold' }}
+                  onClick={() => setModalPaiementMasse(true)}>
+                  💰 Payer les brouillons ({selection.filter(id => fiches.find(f => f.id === id)?.statut === 'BROUILLON').length})
+                </button>
+              )}
+            </>
+          )}
           <button style={{ ...styles.boutonSecondaire, color: '#2e7d32', borderColor: '#2e7d32' }}
             onClick={exporterExcel}>📊 Excel</button>
           <button style={styles.boutonSecondaire}

@@ -1,3 +1,4 @@
+import { useAvertirAvantQuitter } from '../../utils/avertirAvantQuitter';
 import { formater2Decimales } from '../../utils/excel2Decimales';
 import React, { useState, useEffect } from 'react';
 import { toast } from 'react-toastify';
@@ -377,6 +378,7 @@ function ModalImportSalaries({ entrepriseId, onTermine, onClose }) {
   const [prep, setPrep] = useState(null);
   const [nomFichier, setNomFichier] = useState('');
   const [progression, setProgression] = useState(null); // { fait, total }
+  useAvertirAvantQuitter(!!progression);
   const [bilan, setBilan] = useState(null);
 
   async function choisirFichier(e) {
@@ -474,6 +476,7 @@ function ModalImportSalaries({ entrepriseId, onTermine, onClose }) {
         {progression && (
           <div style={{ margin: '12px 0' }}>
             <div style={{ fontSize: '13px', marginBottom: '4px' }}>Import en cours : {progression.fait} / {progression.total}</div>
+            <div style={{ fontSize: '12px', color: '#c62828', fontWeight: 'bold', marginBottom: '4px' }}>⚠️ Ne quitte pas cette page et ne ferme pas l’onglet pendant l’import.</div>
             <div style={{ background: '#c8e6c9', borderRadius: '6px', height: '10px', overflow: 'hidden' }}>
               <div style={{ background: '#2e7d32', height: '100%', width: `${Math.round((progression.fait / Math.max(1, progression.total)) * 100)}%`, transition: 'width 0.3s' }} />
             </div>
