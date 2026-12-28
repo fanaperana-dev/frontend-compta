@@ -66,3 +66,13 @@ export default function ReglementDevise({ facture, resteAriary, date, sens, vale
     </div>
   );
 }
+
+/** Correspondance en devise affichée sous un montant en Ariary (listes de factures) : « ≈ 100 € ». Rien pour une facture en Ariary.
+ *  `montantAriary` = valeur en Ariary de la facture (au cours de la facture) ; `total` = montant_devise de la facture si c'est le total. */
+export function EquivalentDevise({ facture, montantAriary, total }) {
+  const dv = facture && facture.devise;
+  const t = Number(facture && facture.taux_change);
+  if (!dv || dv === 'MGA' || !(t > 0)) return null;
+  const valeur = total && Number(facture.montant_devise) > 0 ? Number(facture.montant_devise) : r2(Number(montantAriary) / t);
+  return <div style={{ fontSize: '11px', fontWeight: 'normal', color: '#0d47a1' }}>≈ {fr(valeur)} {SYMBOLES[dv] || dv}</div>;
+}

@@ -9,7 +9,7 @@ import { categoriesEtSousCategories } from '../utils/categoriesComptables';
 import ModalClassementFacture from '../components/ModalClassementFacture';
 import { BlocTotauxFacture, estVenteDeBiens, useArticlesStock, SelecteurArticleLigne } from './factureClientCommun';
 import FormulaireFactureClient from '../components/FormulaireFactureClient';
-import ReglementDevise, { resteEnDevise } from '../components/ReglementDevise';
+import ReglementDevise, { resteEnDevise, EquivalentDevise } from '../components/ReglementDevise';
 import AnneeConcernee from '../components/AnneeConcernee';
 import { useAvertirAvantQuitter } from '../utils/avertirAvantQuitter';
 import { pdfEnCours, avancementPdf } from '../utils/pdfEnCours';
@@ -1486,9 +1486,11 @@ function exporterCSV() {
                     </td>
                     <td style={{ padding: '10px', fontSize: '13px', fontWeight: 'bold' }}>
                       {Number(facture.montant_total).toLocaleString('fr-FR')} Ar
+                      <EquivalentDevise facture={facture} total />
                     </td>
                     <td style={{ padding: '10px', fontSize: '13px', color: '#2e7d32' }}>
                       {Number(facture.montant_paye || 0).toLocaleString('fr-FR')} Ar
+                      <EquivalentDevise facture={facture} montantAriary={facture.montant_paye || 0} />
                     </td>
                     <td style={{ 
                       padding: '10px', 

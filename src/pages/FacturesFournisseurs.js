@@ -6,7 +6,7 @@ import useSoumission from '../hooks/useSoumission';
 import ModalClassementFacture from '../components/ModalClassementFacture';
 import ModalClassementLignes from '../components/ModalClassementLignes';
 import FormulaireFactureIntelligente from '../components/FormulaireFactureIntelligente';
-import ReglementDevise, { resteEnDevise } from '../components/ReglementDevise';
+import ReglementDevise, { resteEnDevise, EquivalentDevise } from '../components/ReglementDevise';
 import useModesPaiement from '../hooks/useModesPaiement';
 import { exporterDoubleEcriture, dansPeriode, ChampsPeriode } from '../utils/exportDoubleEcriture';
 
@@ -817,6 +817,7 @@ export default function FacturesFournisseurs() {
                     </td>
                     <td style={{ padding: '10px', fontSize: '13px', fontWeight: 'bold' }}>
                       {Number(f.montant || 0).toLocaleString('fr-FR')} Ar
+                      <EquivalentDevise facture={f} total />
                       {Number(f.montant_is) > 0 && (
                         <div style={{ fontSize: '11px', fontWeight: 'normal', color: '#888' }}>
                           dont IS {Number(f.montant_is).toLocaleString('fr-FR')} (information)
@@ -830,9 +831,11 @@ export default function FacturesFournisseurs() {
                     </td>
                     <td style={{ padding: '10px', fontSize: '13px', color: '#2e7d32' }}>
                       {Number(f.montant_paye || 0).toLocaleString('fr-FR')} Ar
+                      <EquivalentDevise facture={f} montantAriary={f.montant_paye || 0} />
                     </td>
                     <td style={{ padding: '10px', fontSize: '13px', fontWeight: 'bold', color: resteAPayer > 0 ? '#c62828' : '#2e7d32' }}>
                       {resteAPayer.toLocaleString('fr-FR')} Ar
+                      <EquivalentDevise facture={f} montantAriary={resteAPayer} />
                     </td>
                     <td style={{ padding: '10px', fontSize: '12px', color: '#666' }}>
                       {(() => {
