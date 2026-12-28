@@ -10,6 +10,7 @@ import ModalClassementFacture from '../components/ModalClassementFacture';
 import { BlocTotauxFacture, estVenteDeBiens, useArticlesStock, SelecteurArticleLigne } from './factureClientCommun';
 import FormulaireFactureClient from '../components/FormulaireFactureClient';
 import AnneeConcernee from '../components/AnneeConcernee';
+import { useAvertirAvantQuitter } from '../utils/avertirAvantQuitter';
 import { pdfEnCours, avancementPdf } from '../utils/pdfEnCours';
 import useModesPaiement from '../hooks/useModesPaiement';
 import { exporterDoubleEcriture, dansPeriode, ChampsPeriode } from '../utils/exportDoubleEcriture';
@@ -611,6 +612,10 @@ export default function Factures() {
   const parPage = 20;
   const [recherche, setRecherche] = useState('');
   const [modalOuvert, setModalOuvert] = useState(null);
+  const [suiviEnvoi, setSuiviEnvoi] = useState(null); // avancement de l'envoi des mails en masse
+  useAvertirAvantQuitter(!!suiviEnvoi); // le navigateur demande confirmation avant de quitter pendant le traitement
+  const [suiviMasse, setSuiviMasse] = useState(null); // avancement de la création en masse
+  useAvertirAvantQuitter(!!suiviMasse); // le navigateur demande confirmation avant de quitter pendant le traitement
   const [factureSelectionnee, setFactureSelectionnee] = useState(null);
   const [selection, setSelection] = useState([]);
   const [lignesFactureSelectionnee, setLignesFactureSelectionnee] = useState([]);
@@ -692,30 +697,80 @@ function changerTri(colonne) {
     }
   }
 
+  // Création en masse : lancée en arrière-plan, puis suivie (x / total) jusqu'à la fin
   async function creerFacturesMasse(formData) {
-  try {
-    const res = await factureService.creerMasse({
+    const donnees = {
       entreprise_id: entreprise.id,
       date_facture: formData.date_facture,
       mois: formData.mois,
       annee_concernee: formData.annee_concernee,
       description: formData.description || `Abonnement mensuel - ${formData.mois}`,
       note: formData.note || ''
-    });
-    const r = res.data.resultats;
-    toast.success(`${r.creees?.length || 0} facture(s) créée(s) !`);
-    if (r.ignorees?.length > 0) {
-      toast.info(`${r.ignorees.length} client(s) ignoré(s) (déjà facturés).`);
+    };
+    try {
+      const demarrage = await factureService.demarrerMasse(donnees);
+      setModalOuvert(null);
+      suivreCreationMasse(demarrage.data.tache_id);
+    } catch (err) {
+      if (err.response?.status === 404) {
+        // Serveur pas encore à jour : ancienne création, en une seule attente
+        try {
+          const res = await factureService.creerMasse(donnees);
+          afficherBilanMasse(res.data.resultats);
+          setModalOuvert(null);
+          chargerDonnees();
+        } catch (e) {
+          toast.error(e.response?.data?.message || 'Erreur création en masse.');
+        }
+        return;
+      }
+      toast.error(err.response?.data?.message || 'Erreur création en masse.');
     }
-    if (r.erreurs?.length > 0) {
-      toast.error(`${r.erreurs.length} erreur(s).`);
-    }
-    setModalOuvert(null);
-    chargerDonnees();
-  } catch (err) {
-    toast.error('Erreur création en masse.');
   }
-}
+
+  function afficherBilanMasse(r) {
+    toast.success(`${r.creees?.length || 0} facture(s) créée(s) !`);
+    if (r.ignorees?.length > 0) toast.info(`${r.ignorees.length} client(s) ignoré(s) (déjà facturés).`);
+    if (r.erreurs?.length > 0) toast.error(`${r.erreurs.length} erreur(s) : ${r.erreurs.slice(0, 3).map(e => e.client).join(', ')}${r.erreurs.length > 3 ? '…' : ''}`);
+  }
+
+  async function suivreCreationMasse(tacheId) {
+    setSuiviMasse({ phase: 'Préparation', total: 0, traitees: 0 });
+    let echecsReseau = 0;
+    // Boucle d'interrogation toutes les 1,5 s (s'arrête à la fin ou si le suivi disparaît)
+    for (;;) {
+      await new Promise(r => setTimeout(r, 1500));
+      try {
+        const { data } = await factureService.etatMasse(tacheId, entreprise.id);
+        echecsReseau = 0;
+        setSuiviMasse(data);
+        if (data.etat === 'TERMINEE') {
+          setSuiviMasse(null);
+          afficherBilanMasse(data.resultats);
+          chargerDonnees();
+          return;
+        }
+        if (data.etat === 'ECHEC') {
+          setSuiviMasse(null);
+          toast.error(data.message || 'Échec de la création en masse.');
+          chargerDonnees();
+          return;
+        }
+      } catch (err) {
+        if (err.response?.status === 404) {
+          setSuiviMasse(null);
+          toast.warning('Suivi perdu (le serveur a redémarré ?). Vérifie la liste : les factures déjà créées sont conservées, relance pour les autres.');
+          chargerDonnees();
+          return;
+        }
+        if (++echecsReseau >= 10) {
+          setSuiviMasse(null);
+          toast.error('Connexion perdue pendant le suivi. Recharge la page pour voir où en est la création.');
+          return;
+        }
+      }
+    }
+  }
 
   async function envoyerFacture(facture) {
     try {
@@ -731,23 +786,75 @@ function changerTri(colonne) {
   }
 
   async function envoyerSelectionMasse() {
+    const ids = selection.filter(id => {
+      const f = factures.find(x => x.id === id);
+      return f && ['CREE', 'ENVOYEE'].includes(f.statut);
+    });
+    if (ids.length === 0) {
+      toast.info('Aucune facture à envoyer dans la sélection.');
+      return;
+    }
     try {
-      let envoyees = 0;
-      for (const id of selection) {
-        const facture = factures.find(f => f.id === id);
-        if (facture && ['CREE', 'ENVOYEE'].includes(facture.statut)) {
-          await mailService.envoyerFacture({
-            entreprise_id: entreprise.id,
-            facture_id: id
-          });
-          envoyees++;
+      const demarrage = await mailService.demarrerEnvoiMasse(entreprise.id, ids);
+      setSelection([]);
+      suivreEnvoiMasse(demarrage.data.tache_id);
+    } catch (err) {
+      if (err.response?.status === 404) {
+        // Serveur pas encore à jour : ancien envoi, une facture après l'autre
+        try {
+          let envoyees = 0;
+          for (const id of ids) {
+            await mailService.envoyerFacture({ entreprise_id: entreprise.id, facture_id: id });
+            envoyees++;
+          }
+          toast.success(`${envoyees} facture(s) envoyée(s) !`);
+          setSelection([]);
+          chargerDonnees();
+        } catch (e) {
+          toast.error('Erreur envoi en masse.');
+        }
+        return;
+      }
+      toast.error(err.response?.data?.message || 'Erreur envoi en masse.');
+    }
+  }
+
+  // Suit l'envoi (x / total) jusqu'à la fin, puis affiche le bilan
+  async function suivreEnvoiMasse(tacheId) {
+    setSuiviEnvoi({ phase: 'Préparation', total: 0, traitees: 0 });
+    let echecsReseau = 0;
+    for (;;) {
+      await new Promise(r => setTimeout(r, 1500));
+      try {
+        const { data } = await mailService.etatEnvoiMasse(tacheId, entreprise.id);
+        echecsReseau = 0;
+        setSuiviEnvoi(data);
+        if (data.etat === 'TERMINEE' || data.etat === 'ECHEC') {
+          setSuiviEnvoi(null);
+          if (data.etat === 'ECHEC') {
+            toast.error(data.message || "Échec de l'envoi en masse.");
+          } else {
+            const r = data.resultats;
+            toast.success(`${r.envoyees.length} facture(s) envoyée(s) !`);
+            if (r.ignorees.length > 0) toast.info(`${r.ignorees.length} client(s) sans e-mail ignoré(s).`);
+            if (r.erreurs.length > 0) toast.error(`${r.erreurs.length} échec(s) : ${r.erreurs.slice(0, 3).map(e => e.facture).join(', ')}${r.erreurs.length > 3 ? '…' : ''}. Relance l'envoi pour réessayer.`);
+          }
+          chargerDonnees();
+          return;
+        }
+      } catch (err) {
+        if (err.response?.status === 404) {
+          setSuiviEnvoi(null);
+          toast.warning("Suivi perdu (le serveur a redémarré ?). Les factures déjà envoyées sont conservées : relance l'envoi pour les autres.");
+          chargerDonnees();
+          return;
+        }
+        if (++echecsReseau >= 10) {
+          setSuiviEnvoi(null);
+          toast.error("Connexion perdue pendant le suivi. Recharge la page pour voir où en est l'envoi.");
+          return;
         }
       }
-      toast.success(`${envoyees} facture(s) envoyée(s) !`);
-      setSelection([]);
-      chargerDonnees();
-    } catch (err) {
-      toast.error('Erreur envoi en masse.');
     }
   }
 
@@ -1255,6 +1362,34 @@ function exporterCSV() {
           })}
         </div>
       </div>
+
+      {suiviEnvoi && (
+        <div style={{ background: '#e3f2fd', color: '#0d47a1', borderRadius: '8px', padding: '12px 14px', marginBottom: '10px', fontSize: '13px' }}>
+          <div style={{ marginBottom: '6px', fontWeight: 600 }}>
+            📧 Envoi des factures en cours{suiviEnvoi.total > 0 ? ` : ${suiviEnvoi.traitees || 0} / ${suiviEnvoi.total}` : ` (${suiviEnvoi.phase || 'préparation'}…)`}
+          </div>
+          <div style={{ background: '#bbdefb', borderRadius: '6px', height: '10px', overflow: 'hidden' }}>
+            <div style={{ background: '#1565c0', height: '100%', width: `${suiviEnvoi.total > 0 ? Math.min(100, Math.round(((suiviEnvoi.traitees || 0) / suiviEnvoi.total) * 100)) : 3}%`, transition: 'width 0.4s' }} />
+          </div>
+          <div style={{ marginTop: '6px', fontSize: '12px' }}>
+            Le traitement continue sur le serveur : ne quitte pas et ne ferme pas cette page, sinon tu ne verras pas le bilan. {suiviEnvoi.erreurs > 0 ? `⚠️ ${suiviEnvoi.erreurs} échec(s) pour l'instant.` : ''}
+            </div>
+          </div>
+        )}
+
+      {suiviMasse && (
+        <div style={{ background: '#e8f5e9', color: '#1b5e20', borderRadius: '8px', padding: '12px 14px', marginBottom: '10px', fontSize: '13px' }}>
+          <div style={{ marginBottom: '6px', fontWeight: 600 }}>
+            🧾 Création des factures en cours{suiviMasse.total > 0 ? ` : ${suiviMasse.traitees || 0} / ${suiviMasse.total}` : ` (${suiviMasse.phase || 'préparation'}…)`}
+          </div>
+          <div style={{ background: '#c8e6c9', borderRadius: '6px', height: '10px', overflow: 'hidden' }}>
+            <div style={{ background: '#2e7d32', height: '100%', width: `${suiviMasse.total > 0 ? Math.min(100, Math.round(((suiviMasse.traitees || 0) / suiviMasse.total) * 100)) : 3}%`, transition: 'width 0.4s' }} />
+          </div>
+          <div style={{ marginTop: '6px', fontSize: '12px' }}>
+            Le traitement continue sur le serveur : ne quitte pas et ne ferme pas cette page, sinon tu ne verras pas le bilan. {suiviMasse.erreurs > 0 ? `⚠️ ${suiviMasse.erreurs} erreur(s) pour l'instant.` : ''}
+          </div>
+        </div>
+      )}
 
       {attentePdf && (
         <div style={{ background: '#e3f2fd', color: '#1565c0', borderRadius: '8px', padding: '10px 14px', marginBottom: '10px', fontSize: '13px' }}>
