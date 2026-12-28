@@ -51,6 +51,8 @@ function OngletJournal({ typeJournal }) {
   const [syncEnCours, setSyncEnCours] = useState(false);
   const [modalSoldesOuverture, setModalSoldesOuverture] = useState(false);
   const [anneeOuverture, setAnneeOuverture] = useState(new Date().getFullYear());
+  const [ouvertureDevise, setOuvertureDevise] = useState({}); // comptes bancaires en devise : { type_journal: { montant, taux } }
+  const banquesDevise = banquesSup.filter(b => b.devise && b.devise !== 'MGA');
   const [soldesOuverture, setSoldesOuverture] = useState({
     BANQUE: 0, CAISSE: 0, MVOLA: 0,
     ORANGE: 0, AIRTEL: 0, ASSOCIE: 0, ESPECES: 0
@@ -113,6 +115,9 @@ function OngletJournal({ typeJournal }) {
     if (data.success && data.data) {
       const soldes = { BANQUE: 0, CAISSE: 0, MVOLA: 0, ORANGE: 0, AIRTEL: 0, ASSOCIE: 0, ESPECES: 0 };
       data.data.forEach(s => { soldes[s.type_journal] = Number(s.solde_ouverture); });
+      const od = {};
+      data.data.forEach(s => { if (s.solde_ouverture_devise !== null && s.solde_ouverture_devise !== undefined) od[s.type_journal] = { montant: s.solde_ouverture_devise, taux: s.taux_ouverture }; });
+      setOuvertureDevise(od);
       banquesSup.forEach(b => { if (soldes[b.type_journal] === undefined) soldes[b.type_journal] = 0; });
       setSoldesOuverture(soldes);
     }
@@ -123,7 +128,13 @@ function OngletJournal({ typeJournal }) {
 
 async function sauvegarderSoldesOuverture() {
   try {
+    const typesDevise = new Set(banquesDevise.map(b => b.type_journal));
+    for (const b of banquesDevise) {
+      const o = ouvertureDevise[b.type_journal] || {};
+      if (Number(o.montant) !== 0 && !(Number(o.taux) > 0) && o.montant !== undefined && o.montant !== '') { toast.error(`${b.libelle} : indique le cours d'ouverture (cours du 31/12 précédent).`); return; }
+    }
     for (const [type_journal, solde_ouverture] of Object.entries(soldesOuverture)) {
+      if (typesDevise.has(type_journal)) continue; // compte en devise : enregistré plus bas (montant en devise × cours)
       await fetch(`${API_URL}/api/journal/soldes-ouverture`, {
         method: 'POST',
         headers: {
@@ -137,6 +148,17 @@ async function sauvegarderSoldesOuverture() {
           solde_ouverture
         })
       });
+    }
+    for (const b of banquesDevise) {
+      const o = ouvertureDevise[b.type_journal] || {};
+      const rep = await fetch(`${API_URL}/api/journal/soldes-ouverture`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('token')}` },
+        body: JSON.stringify({ entreprise_id: entreprise.id, type_journal: b.type_journal, annee: anneeOuverture,
+          solde_ouverture_devise: Number(o.montant) || 0, taux_ouverture: Number(o.taux) || 1 })
+      });
+      const d = await rep.json();
+      if (!d.success) { toast.error(d.message || 'Erreur solde en devise.'); return; }
     }
     toast.success('Soldes d\'ouverture enregistrés !');
     setModalSoldesOuverture(false);
@@ -233,7 +255,7 @@ async function sauvegarderSoldesOuverture() {
               { key: 'AIRTEL', label: '📱 Airtel Money' },
               { key: 'ASSOCIE', label: '👤 Associé' },
               { key: 'ESPECES', label: '💶 Espèces' },
-              ...banquesSup.map(b => ({ key: b.type_journal, label: `🏦 ${b.libelle}` }))
+              ...banquesSup.filter(b => !(b.devise && b.devise !== 'MGA')).map(b => ({ key: b.type_journal, label: `🏦 ${b.libelle}` }))
             ].map(({ key, label }) => (
                <div key={key} style={{ display: 'flex', alignItems: 'center', gap: '15px' }}>
                 <label style={{ ...styles.label, margin: 0, width: '150px' }}>{label}</label>
@@ -246,6 +268,24 @@ async function sauvegarderSoldesOuverture() {
                 <span style={{ fontSize: '12px', color: '#666' }}>Ar</span>
                </div>
               ))}
+            {banquesDevise.map(b => {
+              const o = ouvertureDevise[b.type_journal] || { montant: '', taux: '' };
+              const maj = (patch) => setOuvertureDevise({ ...ouvertureDevise, [b.type_journal]: { ...o, ...patch } });
+              const total = Math.round((Number(o.montant) || 0) * (Number(o.taux) || 0) * 100) / 100;
+              return (
+                <div key={b.type_journal} style={{ background: '#f3f8ff', border: '1px solid #c5dcf5', borderRadius: '8px', padding: '10px' }}>
+                  <div style={{ fontWeight: 'bold', fontSize: '13px', marginBottom: '6px' }}>🏦 {b.libelle} <span style={{ color: '#0d47a1' }}>(compte en {b.devise})</span></div>
+                  <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
+                    <input style={{ ...styles.input, width: '150px' }} type="number" step="any" placeholder={`Solde en ${b.devise}`} value={o.montant}
+                      onChange={e => maj({ montant: e.target.value })} />
+                    <span style={{ fontSize: '12px' }}>×</span>
+                    <input style={{ ...styles.input, width: '150px' }} type="number" step="any" placeholder="Cours au 31/12 précédent" value={o.taux}
+                      onChange={e => maj({ taux: e.target.value })} />
+                  </div>
+                  <div style={{ fontSize: '12px', color: '#555', marginTop: '4px' }}>= <strong>{total.toLocaleString('fr-FR')} Ar</strong> (valeur d'ouverture dans la comptabilité)</div>
+                </div>
+              );
+            })}
           </div>
           <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end', marginTop: '20px' }}>
             <button style={styles.boutonSecondaire}
