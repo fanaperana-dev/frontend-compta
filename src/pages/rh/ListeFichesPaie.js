@@ -3,6 +3,7 @@ import React, { useState, useEffect } from 'react';
 import { toast } from 'react-toastify';
 import { repartirParSemaines, heuresExonereesIrsa, HS_MAX_PAR_SEMAINE } from '../../utils/heuresSup';
 import { useAuth } from '../../context/AuthContext';
+import { appliquerExcelPaie, lireFichierExcel, telechargerMatricePaie } from '../../utils/importPaieExcel';
 const API_URL = process.env.REACT_APP_API_URL?.replace('/api', '') || 'http://localhost:5000';
 
 const styles = {
@@ -105,7 +106,9 @@ function joursTravailles(joursMois, conge, absence, justifiee) {
 
 // Composant création en masse
 function FormulaireMasse({ salaries, onSave, onCancel }) {
-  const { entreprise } = useAuth();
+  const { entreprise, moduleActif } = useAuth();
+  const importExcelActif = moduleActif('import_excel_rh'); // option activée par le superadmin (absente par défaut)
+  const [rapportExcel, setRapportExcel] = useState(null);
   const anneeActuelle = new Date().getFullYear();
   const moisActuel = moisListe[new Date().getMonth()];
   const [enCours, setEnCours] = useState(false);
@@ -184,6 +187,25 @@ function FormulaireMasse({ salaries, onSave, onCancel }) {
     setLignes(nouvLignes);
   }
 
+  // Option « Import Excel RH » : remplit le tableau à partir du fichier (les calculs restent ceux de l'outil)
+  async function importerExcel(e) {
+    const fichier = e.target.files?.[0];
+    e.target.value = '';
+    if (!fichier) return;
+    try {
+      const rows = await lireFichierExcel(fichier);
+      const matriculesLignes = new Set(lignes.map(l => l.matricule));
+      const nonEligibles = salaries.filter(s => !matriculesLignes.has(s.matricule)).map(s => s.matricule);
+      const { lignes: nouvelles, rapport } = appliquerExcelPaie(rows, lignes, { nonEligibles });
+      if (rapport.erreurFatale) { toast.error(rapport.erreurFatale); setRapportExcel(null); return; }
+      setLignes(nouvelles);
+      setRapportExcel({ ...rapport, fichier: fichier.name });
+      toast.success(`${rapport.remplies} salarié(s) rempli(s) depuis l'Excel. Vérifie le tableau puis crée les fiches.`);
+    } catch (err) {
+      toast.error('Fichier illisible. Utilise la matrice (.xlsx) ou un fichier CSV.');
+    }
+  }
+
   const colonnesNormales = [
     { key: 'nb_jours_travailles', label: 'Jours trav.' },
     { key: 'nb_jours_conge', label: 'Congés' },
@@ -237,6 +259,40 @@ function FormulaireMasse({ salaries, onSave, onCancel }) {
           </div>
           
         </div>
+
+        {importExcelActif && (
+          <div style={{ background: '#f4f9fa', border: '1px solid #cfe3e7', borderRadius: '8px', padding: '12px', marginBottom: '15px' }}>
+            <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center' }}>
+              <button type="button" style={styles.boutonSecondaire}
+                onClick={() => telechargerMatricePaie(lignes, { mois: config.mois, annee: config.annee })}>
+                📥 Matrice Excel
+              </button>
+              <label style={{ ...styles.boutonSecondaire, display: 'inline-block' }}>
+                📤 Importer l'Excel
+                <input type="file" accept=".xlsx,.xls,.csv" onChange={importerExcel} style={{ display: 'none' }} />
+              </label>
+              <span style={{ fontSize: '12px', color: '#555' }}>
+                Télécharge la matrice, remplis-la (ou mets le fichier du client dans ce format), puis importe-la : le tableau ci-dessous se remplit par matricule.
+              </span>
+            </div>
+            {rapportExcel && (
+              <div style={{ marginTop: '10px', fontSize: '12px', lineHeight: 1.6 }}>
+                <div>✅ <strong>{rapportExcel.remplies}</strong> salarié(s) rempli(s) depuis « {rapportExcel.fichier} »{rapportExcel.absentsDuFichier > 0 ? ` · ${rapportExcel.absentsDuFichier} salarié(s) du tableau absent(s) du fichier (valeurs inchangées)` : ''}.</div>
+                {[
+                  ['❌ Matricules inconnus (ignorés)', rapportExcel.inconnus],
+                  ['⚠️ Salariés non éligibles à la fiche en masse (cadre, sorti…)', rapportExcel.nonEligibles],
+                  ['⚠️ Matricules en double (1re ligne retenue)', rapportExcel.doublons],
+                  ['❌ Valeurs refusées (cellule ignorée)', rapportExcel.invalides],
+                  ['ℹ️ Colonnes non reconnues (ignorées)', rapportExcel.colonnesIgnorees]
+                ].filter(([, l]) => l.length > 0).map(([titre, l]) => (
+                  <div key={titre} style={{ color: titre.startsWith('❌') ? '#c62828' : '#8a5a00' }}>
+                    {titre} ({l.length}) : {l.slice(0, 8).join(' ; ')}{l.length > 8 ? ' …' : ''}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Tableau variables */}
         <div style={{ overflowX: 'auto' }}>
@@ -1066,27 +1122,41 @@ export default function ListeFichesPaie() {
 
   async function creerFichesMasse(config, lignes) {
     try {
-      const res = await fetch(`${API_URL}/api/rh/fiches-paie/masse`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${localStorage.getItem('token')}`
-        },
-        body: JSON.stringify({
-          entreprise_id: entreprise.id,
-          mois: config.mois,
-          annee: config.annee,
-          date_paiement: config.date_paiement,
-          mode_paiement: config.mode_paiement,
-          fiches: lignes
-        })
-      });
-      const data = await res.json();
-      if (!data.success) throw new Error(data.message);
-      const r = data.resultats;
-      toast.success(`${r.creees?.length || 0} fiche(s) créée(s) !`);
-      if (r.ignorees?.length > 0) toast.info(`${r.ignorees.length} ignorée(s) (déjà existantes).`);
-      if (r.erreurs?.length > 0) toast.error(`${r.erreurs.length} erreur(s).`);
+      // Par paquets de 40 : une grosse entreprise (centaines de salariés) ne dépasse pas le délai d'une requête
+      const TAILLE = 40;
+      const total = { creees: 0, ignorees: 0, erreurs: [] };
+      const idToast = lignes.length > TAILLE ? toast.loading(`Création des fiches : 0 / ${lignes.length}`) : null;
+      for (let i = 0; i < lignes.length; i += TAILLE) {
+        const res = await fetch(`${API_URL}/api/rh/fiches-paie/masse`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${localStorage.getItem('token')}`
+          },
+          body: JSON.stringify({
+            entreprise_id: entreprise.id,
+            mois: config.mois,
+            annee: config.annee,
+            date_paiement: config.date_paiement,
+            mode_paiement: config.mode_paiement,
+            fiches: lignes.slice(i, i + TAILLE)
+          })
+        });
+        const data = await res.json();
+        if (!data.success) {
+          if (idToast) toast.dismiss(idToast);
+          throw new Error(`${data.message || 'Erreur création en masse.'}${i > 0 ? ` (${total.creees} fiche(s) déjà créée(s) : relance pour les autres, les fiches existantes sont ignorées)` : ''}`);
+        }
+        const r = data.resultats;
+        total.creees += r.creees?.length || 0;
+        total.ignorees += r.ignorees?.length || 0;
+        total.erreurs.push(...(r.erreurs || []));
+        if (idToast) toast.update(idToast, { render: `Création des fiches : ${Math.min(i + TAILLE, lignes.length)} / ${lignes.length}` });
+      }
+      if (idToast) toast.dismiss(idToast);
+      toast.success(`${total.creees} fiche(s) créée(s) !`);
+      if (total.ignorees > 0) toast.info(`${total.ignorees} ignorée(s) (déjà existantes).`);
+      if (total.erreurs.length > 0) toast.error(`${total.erreurs.length} erreur(s) : ${total.erreurs.slice(0, 3).map(e => e.salarie).join(', ')}${total.erreurs.length > 3 ? '…' : ''}`);
       setModalOuvert(null);
       chargerDonnees();
     } catch (err) {
