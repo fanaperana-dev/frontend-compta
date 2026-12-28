@@ -131,3 +131,31 @@ export function construirePayload(form, entreprise_id, articles, assujettie) {
     })
   };
 }
+
+/**
+ * Facture fournisseur saisie en devise (option « Devises ») : convertit tous les montants en Ariary au cours indiqué
+ * et ajoute devise / montant_devise / taux_change. Les arrondis sont rattrapés sur la dernière ligne (et le dernier
+ * paiement s'ils soldent la facture) pour que la somme des lignes égale le total. Fonction pure.
+ */
+export function convertirPayloadEnAriary(payload, devise, taux) {
+  const r2 = (n) => Math.round(Number(n) * 100) / 100;
+  const t = Number(taux);
+  const montantAr = r2(payload.montant * t);
+  const blocs = payload.blocs.map((b) => ({ ...b, lignes: b.lignes.map((l) => ({ ...l, montant: r2(l.montant * t) })) }));
+  const somme = blocs.reduce((s, b) => s + b.lignes.reduce((x, l) => x + l.montant, 0), 0);
+  const ecart = r2(r2(payload.blocs.reduce((s, b) => s + b.lignes.reduce((x, l) => x + l.montant, 0), 0) * t) - somme);
+  const dernierBloc = blocs[blocs.length - 1];
+  if (dernierBloc && dernierBloc.lignes.length && Math.abs(ecart) < 1 && Math.abs(montantAr - somme) < 1) {
+    const l = dernierBloc.lignes[dernierBloc.lignes.length - 1];
+    l.montant = r2(l.montant + (montantAr - somme));
+  }
+  let paiements = payload.paiements.map((p) => ({ ...p, montant: r2(p.montant * t) }));
+  const payeDevise = r2(payload.paiements.reduce((s, p) => s + p.montant, 0));
+  if (paiements.length && payeDevise === r2(payload.montant)) {
+    const autres = paiements.slice(0, -1).reduce((s, p) => s + p.montant, 0);
+    paiements[paiements.length - 1].montant = r2(montantAr - autres);
+  }
+  const out = { ...payload, montant: montantAr, blocs, paiements, devise, montant_devise: r2(payload.montant), taux_change: t };
+  if (payload.montant_tva !== undefined) out.montant_tva = r2(payload.montant_tva * t);
+  return out;
+}

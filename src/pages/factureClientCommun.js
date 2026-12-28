@@ -3,7 +3,7 @@ import { stockService } from '../services/api';
 
 // Totaux d'une facture en cours de saisie : entreprise assujettie à la TVA → HT / TVA / TTC ;
 // sinon le montant à payer directement, avec la mention « non assujettie ».
-export function BlocTotauxFacture({ total, tva, appliquerIs, setAppliquerIs }) {
+export function BlocTotauxFacture({ total, tva, appliquerIs, setAppliquerIs, unite = 'Ar' }) {
   const fr = n => (Number(n) || 0).toLocaleString('fr-FR', { maximumFractionDigits: 2 });
   const ligne = { display: 'flex', justifyContent: 'flex-end', gap: '30px' };
   if (tva?.assujettie) {
@@ -11,10 +11,10 @@ export function BlocTotauxFacture({ total, tva, appliquerIs, setAppliquerIs }) {
     const montantTva = Math.round(ht * (Number(tva.taux) || 0)) / 100;
     return (
       <div style={{ textAlign: 'right', marginTop: '10px', color: '#004d5a' }}>
-        <div style={ligne}><span>TOTAL HT</span><strong>{fr(ht)} Ar</strong></div>
-        <div style={ligne}><span>TVA ({fr(tva.taux)} %)</span><strong>{fr(montantTva)} Ar</strong></div>
+        <div style={ligne}><span>TOTAL HT</span><strong>{fr(ht)} {unite}</strong></div>
+        <div style={ligne}><span>TVA ({fr(tva.taux)} %)</span><strong>{fr(montantTva)} {unite}</strong></div>
         <div style={{ ...ligne, fontSize: '16px', fontWeight: 'bold', borderTop: '2px solid #004d5a', marginTop: '4px', paddingTop: '4px' }}>
-          <span>TOTAL TTC</span><span>{fr(ht + montantTva)} Ar</span>
+          <span>TOTAL TTC</span><span>{fr(ht + montantTva)} {unite}</span>
         </div>
         <div style={{ fontSize: '11px', color: '#888' }}>Les prix saisis sont hors taxes (HT).</div>
       </div>
@@ -35,9 +35,9 @@ export function BlocTotauxFacture({ total, tva, appliquerIs, setAppliquerIs }) {
         </div>
       )}
       {appliquerIs && (
-        <div style={{ ...ligne, color: '#666' }}><span>IS (5 %) — à titre d'information</span><span>{fr(montantIs)} Ar</span></div>
+        <div style={{ ...ligne, color: '#666' }}><span>IS (5 %) — à titre d'information</span><span>{fr(montantIs)} {unite}</span></div>
       )}
-      <div style={{ fontSize: '16px', fontWeight: 'bold' }}>MONTANT À PAYER : {fr(totalPrestation)} Ar</div>
+      <div style={{ fontSize: '16px', fontWeight: 'bold' }}>MONTANT À PAYER : {fr(totalPrestation)} {unite}</div>
       <div style={{ fontSize: '11px', color: '#888' }}>Entreprise non assujettie à la TVA</div>
     </div>
   );

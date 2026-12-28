@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { useCoursDevises, SYMBOLES } from '../hooks/useCoursDevises';
 import {
   arrondi2, natureLigne, ligneVide, blocVide, paiementVide, majLigne, totalLignes, totalPaiements,
-  aUneChargeSansStock, problemes, construirePayload, articleExact, dureeLigne
+  aUneChargeSansStock, problemes, construirePayload, convertirPayloadEnAriary, articleExact, dureeLigne
 } from '../utils/factureIntelligente';
 import { TYPES_BIEN, devinerTypeBien } from '../utils/dureesAmortissement';
 import AnneeConcernee from './AnneeConcernee';
@@ -20,11 +21,21 @@ const aujourdhui = () => new Date().toISOString().split('T')[0];
  */
 export default function FormulaireFactureIntelligente({ fournisseurs, articles, categories, modesPaiement, tva, entreprise_id, styles, onSave, onCancel }) {
   const [enCours, setEnCours] = useState(false);
+  const [devise, setDevise] = useState('MGA');
+  const [tauxChange, setTauxChange] = useState('');
+  const [tauxModifie, setTauxModifie] = useState(false);
   const [form, setForm] = useState({
     fournisseur_id: '', fournisseur: '', date_facture: aujourdhui(), date_echeance: '', commentaire: '',
     montant: '', montant_tva: '', blocs: [blocVide()], paiements: []
   });
   const [tvaManuelle, setTvaManuelle] = useState(false);
+  const { actif: devisesActives, cours } = useCoursDevises(form.date_facture);
+  const enDevise = devisesActives && devise !== 'MGA';
+  const unite = enDevise ? SYMBOLES[devise] : 'Ar';
+  const coursPropose = enDevise && cours[devise] ? cours[devise].taux : '';
+  useEffect(() => {
+    if (enDevise && !tauxModifie && coursPropose && Number(tauxChange) !== Number(coursPropose)) setTauxChange(coursPropose);
+  }, [enDevise, coursPropose, tauxModifie, tauxChange]);
   const [fichierScan, setFichierScan] = useState(null);
   const [justificatifs, setJustificatifs] = useState([]);
   const [retour, setRetour] = useState(null);   // { message, libelle, proche } : refus du serveur à afficher en haut
@@ -65,7 +76,12 @@ export default function FormulaireFactureIntelligente({ fournisseurs, articles, 
       f = { ...form, blocs: form.blocs.map((b) => ({ ...b, lignes: b.lignes.map((l) => (String(l.libelle).trim() === confirmerLibelle ? { ...l, confirmer_similaire: true } : l)) })) };
       setForm(f);
     }
-    const res = await onSave(construirePayload(f, entreprise_id, articles, assujettie), fichierScan, justificatifs);
+    let payload = construirePayload(f, entreprise_id, articles, assujettie);
+    if (enDevise) {
+      if (!(Number(tauxChange) > 0)) { setEnCours(false); setRetour({ message: `Indique le cours de change (Ariary pour 1 ${devise}).` }); return; }
+      payload = convertirPayloadEnAriary(payload, devise, tauxChange);
+    }
+    const res = await onSave(payload, fichierScan, justificatifs);
     setEnCours(false);
     if (res && !res.ok) setRetour({ message: res.message, libelle: res.libelle, proche: res.code === 'ARTICLE_PROCHE' });
   }
@@ -113,13 +129,30 @@ export default function FormulaireFactureIntelligente({ fournisseurs, articles, 
             <label style={styles.label}>Date échéance</label>
             <input style={styles.input} type="date" value={form.date_echeance} onChange={(e) => maj({ date_echeance: e.target.value })} />
           </div>
+          {devisesActives && (
+            <div>
+              <label style={styles.label}>Devise de la facture</label>
+              <select style={styles.input} value={devise} onChange={(e) => { setDevise(e.target.value); setTauxChange(''); setTauxModifie(false); }}>
+                <option value="MGA">Ariary (Ar)</option>
+                <option value="EUR">Euro (€)</option>
+                <option value="USD">Dollar ($)</option>
+              </select>
+            </div>
+          )}
+          {enDevise && (
+            <div>
+              <label style={styles.label}>Cours (Ar pour 1 {devise})</label>
+              <input style={styles.input} type="number" min="0" step="any" value={tauxChange} onChange={(e) => { setTauxChange(e.target.value); setTauxModifie(true); }} />
+              <div style={{ fontSize: '11px', color: '#888' }}>{cours[devise] ? `Cours du ${cours[devise].date} proposé, modifiable.` : 'Aucun cours trouvé : saisis-le.'}</div>
+            </div>
+          )}
           <div>
-            <label style={styles.label}>Montant global TTC (Ar) *</label>
+            <label style={styles.label}>Montant global TTC ({unite}) *</label>
             <input style={styles.input} type="number" min="0" value={form.montant} onChange={(e) => changerMontant(e.target.value)} />
           </div>
           {assujettie && (
             <div>
-              <label style={styles.label}>dont TVA déductible (Ar)</label>
+              <label style={styles.label}>dont TVA déductible ({unite})</label>
               <input style={styles.input} type="number" min="0" value={form.montant_tva}
                 onChange={(e) => { setTvaManuelle(true); maj({ montant_tva: e.target.value }); }} />
               <div style={{ fontSize: '11px', color: '#666' }}>Présaisie à {taux} % ; à mettre à 0 si le fournisseur n'est pas assujetti.</div>
@@ -219,7 +252,7 @@ export default function FormulaireFactureIntelligente({ fournisseurs, articles, 
               </table>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '6px' }}>
                 <button type="button" style={styles.boutonSecondaire} onClick={() => majBloc(i, { lignes: [...b.lignes, ligneVide()] })}>+ Ajouter une ligne</button>
-                <span style={{ fontSize: '13px' }}>Total de cette catégorie : <strong>{fr(totalBloc)} Ar</strong></span>
+                <span style={{ fontSize: '13px' }}>Total de cette catégorie : <strong>{fr(totalBloc)} {unite}</strong></span>
               </div>
             </div>
           );
@@ -253,7 +286,7 @@ export default function FormulaireFactureIntelligente({ fournisseurs, articles, 
                 {modesPaiement.map((m) => <option key={m} value={m}>{m}</option>)}
               </select>
               <input style={petit} type="date" value={p.date} onChange={(e) => majPaiement(i, { date: e.target.value })} />
-              <input style={petit} type="number" min="0" placeholder="Montant (Ar)" value={p.montant} onChange={(e) => majPaiement(i, { montant: e.target.value })} />
+              <input style={petit} type="number" min="0" placeholder={`Montant (${unite})`} value={p.montant} onChange={(e) => majPaiement(i, { montant: e.target.value })} />
               <button type="button" title="Retirer" style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#c62828', fontSize: '16px' }}
                 onClick={() => setForm((f) => ({ ...f, paiements: f.paiements.filter((_, k) => k !== i) }))}>✕</button>
             </div>

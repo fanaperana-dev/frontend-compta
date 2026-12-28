@@ -4,6 +4,7 @@ import { categoriesEtSousCategories } from '../utils/categoriesComptables';
 import { BlocTotauxFacture, estVenteDeBiens, useArticlesStock, SelecteurArticleLigne } from '../pages/factureClientCommun';
 import { arrondi2, ligneNet, blocVide, ligneVide, blocsVersLignes, problemesFactureClient } from '../utils/factureClient';
 import AnneeConcernee from './AnneeConcernee';
+import { useCoursDevises, SYMBOLES } from '../hooks/useCoursDevises';
 
 const fr = (n) => (Number(n) || 0).toLocaleString('fr-FR', { maximumFractionDigits: 2 });
 const MOIS = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
@@ -23,8 +24,17 @@ export default function FormulaireFactureClient({ clients, entreprise_id, noteDe
   const [tropPercu, setTropPercu] = useState(0);
   const [form, setForm] = useState({
     client_id: '', type_facture: 'UNIQUE', mois: '', annee_concernee: '', date_facture: new Date().toISOString().split('T')[0],
-    delai_paiement: 30, note: noteDefaut || '', appliquer_is: false, blocs: [blocVide()]
+    delai_paiement: 30, note: noteDefaut || '', appliquer_is: false, blocs: [blocVide()],
+    devise: 'MGA', taux_change: '', taux_modifie: false
   });
+  // Option « Devises » : les prix sont saisis dans la devise choisie, au cours du jour (modifiable)
+  const { actif: devisesActives, cours } = useCoursDevises(form.date_facture);
+  const enDevise = devisesActives && form.devise !== 'MGA';
+  const unite = enDevise ? SYMBOLES[form.devise] : 'Ar';
+  const coursPropose = enDevise && cours[form.devise] ? cours[form.devise].taux : '';
+  React.useEffect(() => {
+    if (enDevise && !form.taux_modifie && coursPropose && Number(form.taux_change) !== Number(coursPropose)) setForm((f) => ({ ...f, taux_change: coursPropose }));
+  }, [enDevise, coursPropose, form.taux_modifie, form.taux_change]);
   const unBlocVendBiens = form.blocs.some((b) => estVenteDeBiens(b.sous_categorie));
   const articlesStock = useArticlesStock(entreprise_id, unBlocVendBiens);
 
@@ -65,13 +75,17 @@ export default function FormulaireFactureClient({ clients, entreprise_id, noteDe
 
   async function enregistrer() {
     if (liste.length) { toast.error(liste[0]); return; }
+    if (enDevise && !(Number(form.taux_change) > 0)) { toast.error('Indique le cours de change (Ariary pour 1 ' + form.devise + ').'); return; }
     setEnCours(true);
-    const lignes = blocsVersLignes(form.blocs);
+    const taux = Number(form.taux_change);
+    // les prix saisis en devise sont convertis en Ariary ; le serveur déduit le montant en devise du total
+    const lignes = blocsVersLignes(form.blocs).map((l) => (enDevise ? { ...l, prix_unitaire: Math.round(Number(l.prix_unitaire) * taux * 1e6) / 1e6 } : l));
     const premier = form.blocs.find((b) => b.categorie) || form.blocs[0];
     await onSave({
       entreprise_id, client_id: form.client_id, type_facture: form.type_facture, mois: form.mois, annee_concernee: form.annee_concernee,
       date_facture: form.date_facture, delai_paiement: form.delai_paiement, note: form.note, appliquer_is: form.appliquer_is,
-      categorie: premier.categorie, sous_categorie: premier.sous_categorie, lignes
+      categorie: premier.categorie, sous_categorie: premier.sous_categorie, lignes,
+      ...(enDevise ? { devise: form.devise, taux_change: taux } : {})
     });
     setEnCours(false);
   }
@@ -121,6 +135,23 @@ export default function FormulaireFactureClient({ clients, entreprise_id, noteDe
             <label style={styles.label}>Délai (jours)</label>
             <input style={styles.input} type="number" min="0" value={form.delai_paiement} onChange={(e) => maj({ delai_paiement: Number(e.target.value) })} />
           </div>
+          {devisesActives && (
+            <div>
+              <label style={styles.label}>Devise de la facture</label>
+              <select style={styles.input} value={form.devise} onChange={(e) => maj({ devise: e.target.value, taux_change: '', taux_modifie: false })}>
+                <option value="MGA">Ariary (Ar)</option>
+                <option value="EUR">Euro (€)</option>
+                <option value="USD">Dollar ($)</option>
+              </select>
+            </div>
+          )}
+          {enDevise && (
+            <div>
+              <label style={styles.label}>Cours (Ar pour 1 {form.devise})</label>
+              <input style={styles.input} type="number" min="0" step="any" value={form.taux_change} onChange={(e) => maj({ taux_change: e.target.value, taux_modifie: true })} />
+              <div style={{ fontSize: '11px', color: '#888' }}>{cours[form.devise] ? `Cours du ${cours[form.devise].date} proposé, modifiable.` : 'Aucun cours trouvé : saisis-le.'}</div>
+            </div>
+          )}
         </div>
 
         {form.blocs.map((b, i) => {
@@ -171,7 +202,7 @@ export default function FormulaireFactureClient({ clients, entreprise_id, noteDe
                       <td style={{ padding: '3px' }}><input style={petit} type="number" min="0" step="any" value={l.quantite} onChange={(e) => majLigne(i, j, { quantite: e.target.value })} /></td>
                       <td style={{ padding: '3px' }}><input style={petit} type="number" min="0" step="any" value={l.prix_unitaire} onChange={(e) => majLigne(i, j, { prix_unitaire: e.target.value })} /></td>
                       <td style={{ padding: '3px' }}><input style={petit} type="number" min="0" max="100" step="any" value={l.remise_pourcent} onChange={(e) => majLigne(i, j, { remise_pourcent: e.target.value })} /></td>
-                      <td style={{ padding: '3px', textAlign: 'right', fontWeight: 'bold', fontSize: '13px' }}>{fr(ligneNet(l))} Ar</td>
+                      <td style={{ padding: '3px', textAlign: 'right', fontWeight: 'bold', fontSize: '13px' }}>{fr(ligneNet(l))} {unite}</td>
                       <td style={{ padding: '3px' }}>
                         {b.lignes.length > 1 && (
                           <button type="button" title="Retirer la ligne" style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#c62828', fontSize: '16px' }}
@@ -184,7 +215,7 @@ export default function FormulaireFactureClient({ clients, entreprise_id, noteDe
               </table>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '6px' }}>
                 <button type="button" style={styles.boutonSecondaire} onClick={() => majBloc(i, { lignes: [...b.lignes, ligneVide()] })}>+ Ajouter une ligne</button>
-                <span style={{ fontSize: '13px' }}>Total de cette catégorie : <strong>{fr(totalBloc)} Ar</strong></span>
+                <span style={{ fontSize: '13px' }}>Total de cette catégorie : <strong>{fr(totalBloc)} {unite}</strong></span>
               </div>
             </div>
           );
@@ -193,14 +224,14 @@ export default function FormulaireFactureClient({ clients, entreprise_id, noteDe
           <button type="button" style={styles.boutonSecondaire} onClick={() => setForm((f) => ({ ...f, blocs: [...f.blocs, blocVide()] }))}>+ Ajouter une autre catégorie</button>
         </div>
 
-        <BlocTotauxFacture total={total} tva={tva} appliquerIs={form.appliquer_is} setAppliquerIs={(v) => maj({ appliquer_is: v })} />
+        <BlocTotauxFacture unite={unite} total={total} tva={tva} appliquerIs={form.appliquer_is} setAppliquerIs={(v) => maj({ appliquer_is: v })} />
 
         <div style={{ margin: '14px 0' }}>
           <label style={styles.label}>📝 Note (affichée sur la facture — laisse vide pour ne pas l'afficher)</label>
           <textarea style={{ ...styles.input, height: '60px', resize: 'vertical' }} value={form.note} onChange={(e) => maj({ note: e.target.value })} />
         </div>
 
-        {tropPercu > 0 && (
+        {tropPercu > 0 && !enDevise && (
           <div style={{ background: '#e8f5e9', border: '1px solid #2e7d32', borderRadius: '8px', padding: '12px', marginBottom: '12px', fontSize: '13px', color: '#2e7d32' }}>
             ℹ️ Ce client a un crédit de <strong>{fr(tropPercu)} Ar</strong> qui sera automatiquement déduit de cette facture.
           </div>

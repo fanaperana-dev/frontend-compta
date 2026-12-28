@@ -65,3 +65,20 @@ test('durées par type de bien : véhicule 5 ans, mobilier 5 ans, informatique 3
   expect(devinerTypeBien('Matériel informatique bureau')).toBe('INFORMATIQUE');
   expect(ajouterAnnees('2026-11-24', 3)).toBe('2029-11-24');
 });
+
+describe('convertirPayloadEnAriary', () => {
+  const { convertirPayloadEnAriary } = require('./factureIntelligente');
+  const base = { montant: 100, montant_tva: 20, paiements: [{ montant: 100, date: '2026-01-05', mode: 'Virement' }],
+    blocs: [{ categorie: 'c', sous_categorie: 's', lignes: [{ libelle: 'a', quantite: 1, montant: 33.33 }, { libelle: 'b', quantite: 1, montant: 66.67 }] }] };
+  it('convertit tout au cours indiqué et garde la somme des lignes égale au total', () => {
+    const r = convertirPayloadEnAriary(base, 'EUR', 4900.37);
+    expect(r.devise).toBe('EUR');
+    expect(r.montant_devise).toBe(100);
+    expect(r.taux_change).toBe(4900.37);
+    expect(r.montant).toBe(490037);
+    const somme = r.blocs[0].lignes.reduce((s, l) => s + l.montant, 0);
+    expect(Math.round(somme * 100) / 100).toBe(490037);
+    expect(r.paiements[0].montant).toBe(490037);
+    expect(r.montant_tva).toBe(98007.4);
+  });
+});

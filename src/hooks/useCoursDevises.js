@@ -9,8 +9,8 @@ export const SYMBOLES = { MGA: 'Ar', EUR: '€', USD: '$' };
 /** Cours proposés (Ariary pour 1 unité de devise) pour une date : { EUR: {taux, date, source, exact}, USD: {...} }.
  *  Vide tant que l'option « Devises » n'est pas activée pour l'entreprise. */
 export function useCoursDevises(date) {
-  const { entreprise, moduleActif } = useAuth();
-  const actif = !!entreprise && moduleActif('devises');
+  const { entreprise, moduleActif } = useAuth() || {}; // pas de contexte (tests) : option inactive
+  const actif = !!entreprise && !!moduleActif && moduleActif('devises');
   const [cours, setCours] = useState({});
   useEffect(() => {
     if (!actif) { setCours({}); return undefined; }
