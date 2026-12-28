@@ -44,7 +44,7 @@ export default function DevisesPage() {
 
   return (
     <div style={{ padding: '30px' }}>
-      <h1 style={{ marginTop: 0 }}>💱 Devises</h1>
+      <h1 style={{ marginTop: 0 }}>€$ Devises</h1>
       <p style={{ color: '#555' }}>La comptabilité reste tenue en Ariary. Les factures et paiements en euros ou en dollars sont convertis au cours indiqué ; la différence entre le cours de la facture et celui du paiement donne un gain (766) ou une perte (666) de change.</p>
 
       <div style={carte}>
