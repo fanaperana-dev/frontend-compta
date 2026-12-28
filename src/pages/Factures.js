@@ -9,6 +9,7 @@ import { categoriesEtSousCategories } from '../utils/categoriesComptables';
 import ModalClassementFacture from '../components/ModalClassementFacture';
 import { BlocTotauxFacture, estVenteDeBiens, useArticlesStock, SelecteurArticleLigne } from './factureClientCommun';
 import FormulaireFactureClient from '../components/FormulaireFactureClient';
+import ReglementDevise, { resteEnDevise } from '../components/ReglementDevise';
 import AnneeConcernee from '../components/AnneeConcernee';
 import { useAvertirAvantQuitter } from '../utils/avertirAvantQuitter';
 import { pdfEnCours, avancementPdf } from '../utils/pdfEnCours';
@@ -110,6 +111,10 @@ function FormulairePaiement({ facture, onSave, onCancel }) {
     date_encaissement: new Date().toISOString().split('T')[0]
   });
   const [fichierJustificatif, setFichierJustificatif] = useState(null);
+  // Facture en devise (option « Devises ») : règlement saisi en devise, cours du jour modifiable
+  const factureDevise = facture.devise && facture.devise !== 'MGA' && Number(facture.taux_change) > 0;
+  const [reg, setReg] = useState({ montant_devise: factureDevise ? resteEnDevise(facture, facture.solde) : '', taux_change: '', modifie: false });
+  const majReg = (patch) => setReg((r) => ({ ...r, ...patch }));
   const modesPaiement = useModesPaiement([
     'Virement bancaire',
     'Carte bancaire',
@@ -183,7 +188,10 @@ function FormulairePaiement({ facture, onSave, onCancel }) {
         </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '15px' }}>
-          <div>
+          {factureDevise && (
+            <ReglementDevise facture={facture} resteAriary={facture.solde} date={form.date_encaissement} sens="recu" valeur={reg} onChange={majReg} styles={styles} />
+          )}
+          <div style={{ display: factureDevise ? 'none' : 'block' }}>
             <label style={styles.label}>
               Montant {form.type_paiement === 'TOTAL' ? '(total)' : 'reçu'} (Ar) *
             </label>
@@ -279,12 +287,16 @@ function FormulairePaiement({ facture, onSave, onCancel }) {
           <button style={styles.boutonSecondaire} onClick={onCancel}>Annuler</button>
           <button
             style={{ ...styles.boutonPrimaire, opacity: envoiEnCours ? 0.6 : 1 }}
-            onClick={() => soumettre(() => onSave({
+            onClick={() => soumettre(async () => {
+              if (factureDevise && !(Number(reg.montant_devise) > 0 && Number(reg.taux_change) > 0)) { toast.error('Indique le montant en devise et le cours du règlement.'); return; }
+              return onSave({
              ...form,
+             ...(factureDevise ? { montant: undefined, montant_devise: Number(reg.montant_devise), taux_change: Number(reg.taux_change) } : {}),
              facture_id: facture.id,
              entreprise_id: facture.entreprise_id,
              fichier_justificatif: fichierJustificatif
-           }))} disabled={envoiEnCours}>
+           });
+            })} disabled={envoiEnCours}>
             {envoiEnCours ? '⏳ Patientez...' : 'Enregistrer paiement'}
           </button>
         </div>

@@ -6,6 +6,7 @@ import useSoumission from '../hooks/useSoumission';
 import ModalClassementFacture from '../components/ModalClassementFacture';
 import ModalClassementLignes from '../components/ModalClassementLignes';
 import FormulaireFactureIntelligente from '../components/FormulaireFactureIntelligente';
+import ReglementDevise, { resteEnDevise } from '../components/ReglementDevise';
 import useModesPaiement from '../hooks/useModesPaiement';
 import { exporterDoubleEcriture, dansPeriode, ChampsPeriode } from '../utils/exportDoubleEcriture';
 
@@ -367,6 +368,7 @@ export default function FacturesFournisseurs() {
   const [montantPaiement, setMontantPaiement] = useState('');
   const [modePaiement, setModePaiement] = useState('');
   const [datePaiement, setDatePaiement] = useState('');
+  const [regDevise, setRegDevise] = useState({ montant_devise: '', taux_change: '', modifie: false }); // facture en devise
 
   const statuts = ['TOUS', 'EN_ATTENTE', 'PAIEMENT_PARTIEL', 'PAYEE', 'EN_RETARD', 'ANNULEE'];
 
@@ -465,6 +467,7 @@ export default function FacturesFournisseurs() {
     const reste = Math.max(0, Math.round((Number(facture.montant) - Number(facture.montant_paye || 0)) * 100) / 100);
     setModalPaiement(facture);
     setMontantPaiement(solde ? String(reste) : '');
+    setRegDevise({ montant_devise: solde && facture.devise && facture.devise !== 'MGA' ? resteEnDevise(facture, reste) : '', taux_change: '', modifie: false });
     setModePaiement('');
     setDatePaiement(new Date().toISOString().split('T')[0]);
   }
@@ -589,6 +592,7 @@ export default function FacturesFournisseurs() {
       {modalPaiement && (() => {
         const reste = Math.max(0, Math.round((Number(modalPaiement.montant) - Number(modalPaiement.montant_paye || 0)) * 100) / 100);
         const fermer = () => { setModalPaiement(null); setMontantPaiement(''); setModePaiement(''); };
+        const enDevise = modalPaiement.devise && modalPaiement.devise !== 'MGA' && Number(modalPaiement.taux_change) > 0;
         return (
           <div style={styles.modal}>
             <div style={{ ...styles.modalContent, width: '420px' }}>
@@ -599,11 +603,18 @@ export default function FacturesFournisseurs() {
                 <div><strong>Déjà payé :</strong> {Number(modalPaiement.montant_paye || 0).toLocaleString('fr-FR')} Ar</div>
                 <div><strong>Reste à payer :</strong> {reste.toLocaleString('fr-FR')} Ar</div>
               </div>
+              {enDevise ? (
+                <div style={{ marginBottom: '12px', display: 'grid' }}>
+                  <ReglementDevise facture={modalPaiement} resteAriary={reste} date={datePaiement} sens="paye" valeur={regDevise}
+                    onChange={(p) => setRegDevise((r) => ({ ...r, ...p }))} styles={styles} />
+                </div>
+              ) : (
               <div style={{ marginBottom: '12px' }}>
                 <label style={styles.label}>Montant du paiement (Ar) *</label>
                 <input style={styles.input} type="number" min="0" value={montantPaiement}
                   onChange={e => setMontantPaiement(e.target.value)} placeholder="Montant payé..." />
               </div>
+              )}
               <div style={{ marginBottom: '12px' }}>
                 <label style={styles.label}>Mode de paiement *</label>
                 <select style={styles.input} value={modePaiement} onChange={e => setModePaiement(e.target.value)}>
@@ -620,6 +631,20 @@ export default function FacturesFournisseurs() {
                 <button style={styles.boutonSecondaire} onClick={fermer}>Annuler</button>
                 <button style={{ ...styles.boutonPrimaire, opacity: envoiEnCours ? 0.6 : 1 }}
                   onClick={() => soumettre(async () => {
+                    if (enDevise) {
+                      if (!(Number(regDevise.montant_devise) > 0 && Number(regDevise.taux_change) > 0)) { toast.error('Indique le montant en devise et le cours du paiement.'); return; }
+                      if (!modePaiement) { toast.error('Choisis le mode de paiement.'); return; }
+                      if (!datePaiement) { toast.error('Choisis la date du paiement.'); return; }
+                      try {
+                        await fournisseurService.paiementDevise(modalPaiement.id, {
+                          montant_devise: Number(regDevise.montant_devise), taux_change: Number(regDevise.taux_change), mode_paiement: modePaiement, date_paiement: datePaiement
+                        });
+                        toast.success('Paiement enregistré !');
+                        fermer();
+                        chargerDonnees();
+                      } catch (err) { toast.error(err.response?.data?.message || 'Erreur enregistrement paiement.'); }
+                      return;
+                    }
                     if (!montantPaiement || Number(montantPaiement) <= 0) { toast.error('Montant invalide.'); return; }
                     if (Number(montantPaiement) > reste + 0.01) { toast.error(`Le paiement dépasse le reste à payer (${reste.toLocaleString('fr-FR')} Ar).`); return; }
                     if (!modePaiement) { toast.error('Choisis le mode de paiement.'); return; }

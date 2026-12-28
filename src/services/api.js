@@ -165,6 +165,7 @@ export const fournisseurService = {
 
   changerStatut: (id, statut) =>
     api.patch(`/fournisseurs/${id}/statut`, { statut }),
+  paiementDevise: (id, data) => api.post(`/fournisseurs/${id}/paiement-devise`, data),
   enregistrerPaiement: (id, data) =>
     api.patch(`/fournisseurs/${id}/paiement`, data)
 };
