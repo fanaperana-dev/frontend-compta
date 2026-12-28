@@ -35,7 +35,7 @@ function categorieDuCompte(categories, compte) {
   return { categorie: '', sous_categorie: '' };
 }
 
-export default function SaisieSansFacture({ entrepriseId, annee, saisies, clos, recharger }) {
+export default function SaisieSansFacture({ entrepriseId, annee, saisies, clos, recharger, candidates = [] }) {
   const [form, setForm] = React.useState(formVide());
   const [enCours, setEnCours] = React.useState(false);
   React.useEffect(() => { setForm(formVide()); }, [entrepriseId, annee]);
@@ -78,6 +78,15 @@ export default function SaisieSansFacture({ entrepriseId, annee, saisies, clos, 
       await api.delete(`/comptabilite/etats/regularisations/${g.id}`);
       toast.success('Supprimé.');
       if (form.id === g.id) setForm(formVide());
+      await recharger();
+    } catch (e) { toast.error(message(e)); }
+  }
+
+  // Rattache une charge à payer à la facture reçue (ou la détache) : la charge à payer est soldée à la date de la facture
+  async function rattacher(g, factureId) {
+    try {
+      await api.post(`/comptabilite/etats/regularisations/${g.id}/facture`, { facture_id: factureId || null });
+      toast.success(factureId ? 'Facture rattachée : la charge à payer est soldée par elle.' : 'Facture détachée.');
       await recharger();
     } catch (e) { toast.error(message(e)); }
   }
@@ -143,7 +152,7 @@ export default function SaisieSansFacture({ entrepriseId, annee, saisies, clos, 
             </button>
             {form.id && <button type="button" style={styles.boutonPrimaire} onClick={() => setForm(formVide(form.type))}>Annuler</button>}
           </div>
-          <div style={{ fontSize: '12px', color: '#888', marginTop: '8px' }}>Quand la facture arrive, saisis-la normalement : l'outil évite le double compte.</div>
+          <div style={{ fontSize: '12px', color: '#888', marginTop: '8px' }}>Quand la facture arrive, saisis-la normalement puis rattache-la à la charge à payer ci-dessous : seul l'écart avec ta prévision reste en charge. Sans rattachement, la charge à payer est annulée au 01/01.</div>
         </>
       )}
 
@@ -154,6 +163,21 @@ export default function SaisieSansFacture({ entrepriseId, annee, saisies, clos, 
             <div style={{ fontSize: '12px', color: '#666' }}>
               {NOMS[g.type] || g.type} · compte {g.compte}{g.detail && g.detail.mois && g.detail.mois.length ? ` · ${g.detail.mois.map(libelleMois).join(', ')}` : ''}
             </div>
+            {g.type === 'CAP' && g.facture && (
+              <div style={{ fontSize: '12px', color: '#2e7d32', marginTop: '4px' }}>
+                ✅ Soldée par la facture {g.facture.numero || ''} du {String(g.facture.date).split('-').reverse().join('/')} ({fmt(g.facture.montant_ht)} Ar HT) :{' '}
+                {Math.abs(g.ecart) < 0.01 ? 'aucun écart.' : <>écart de <b style={{ color: g.ecart > 0 ? '#c62828' : '#2e7d32' }}>{g.ecart > 0 ? '+' : ''}{fmt(g.ecart)} Ar</b> en charge{g.ecart < 0 ? ' (en moins)' : ''}.</>}
+                {!clos && <>{' '}<button type="button" style={{ ...styles.boutonPrimaire, padding: '2px 8px', fontSize: '11px' }} onClick={() => rattacher(g, null)}>Détacher</button></>}
+              </div>
+            )}
+            {g.type === 'CAP' && !g.facture && !clos && candidates.length > 0 && (
+              <div style={{ marginTop: '4px' }}>
+                <select style={{ ...styles.input, fontSize: '12px', maxWidth: '360px' }} value="" onChange={(e) => e.target.value && rattacher(g, e.target.value)}>
+                  <option value="">La facture est arrivée ? La rattacher…</option>
+                  {candidates.map((f) => <option key={f.id} value={f.id}>{f.fournisseur} – {f.numero || 'facture'} du {String(f.date).split('-').reverse().join('/')} ({fmt(f.montant_ht)} Ar HT)</option>)}
+                </select>
+              </div>
+            )}
           </div>
           {!clos && (
             <div>
