@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { toast } from 'react-toastify';
 import { useAuth } from '../context/AuthContext';
 import { comptabiliteService } from '../services/api';
+import { usePagination, BarrePagination } from '../components/Pagination';
 
 const styles = {
   boutonPrimaire: {
@@ -190,6 +191,7 @@ export default function CompteCourantAssociesPage() {
   // Calculer solde total dû aux associés
   const totalDu = Object.values(soldes).reduce((s, v) => s + v, 0);
 
+  const pg = usePagination(operations);
   return (
     <div>
       {modalOuvert && (
@@ -269,7 +271,7 @@ export default function CompteCourantAssociesPage() {
               </tr>
             </thead>
             <tbody>
-              {operations.map((op, i) => (
+              {pg.items.map((op, i) => (
                 <tr key={op.id} style={{
                   background: i % 2 === 0 ? 'white' : '#fafafa',
                   borderBottom: '1px solid #f0f0f0'
@@ -310,6 +312,7 @@ export default function CompteCourantAssociesPage() {
             </tbody>
           </table>
         )}
+          <BarrePagination p={pg} />
       </div>
     </div>
   );

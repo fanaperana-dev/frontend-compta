@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { toast } from 'react-toastify';
 import { useAuth } from '../../context/AuthContext';
 import useModesPaiement from '../../hooks/useModesPaiement';
+import { usePagination, BarrePagination } from '../../components/Pagination';
 const API_URL = process.env.REACT_APP_API_URL?.replace('/api', '') || 'http://localhost:5000';
 
 const styles = {
@@ -397,6 +398,7 @@ export default function OngletAvances() {
     ANNULEE: { bg: '#ffebee', color: '#c62828', label: '❌ Annulée' }
   };
 
+  const pg = usePagination(avancesFiltrees);
   if (loading) return <div style={{ textAlign: 'center', padding: '50px' }}>Chargement...</div>;
 
   return (
@@ -467,7 +469,7 @@ export default function OngletAvances() {
                 </tr>
               </thead>
               <tbody>
-                {avancesFiltrees.map((a, i) => {
+                {pg.items.map((a, i) => {
                   const st = couleurStatut[a.statut] || { bg: '#f5f5f5', color: '#666', label: a.statut };
                   return (
                     <tr key={a.id} style={{ background: i % 2 === 0 ? 'white' : '#fafafa', borderBottom: '1px solid #f0f0f0' }}>
@@ -513,6 +515,7 @@ export default function OngletAvances() {
                 })}
               </tbody>
             </table>
+          <BarrePagination p={pg} />
           </div>
         )}
       </div>

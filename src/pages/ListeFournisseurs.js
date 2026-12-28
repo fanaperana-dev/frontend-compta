@@ -3,6 +3,7 @@ import { toast } from 'react-toastify';
 import { useAuth } from '../context/AuthContext';
 import { fournisseurListeService } from '../services/api';
 import useSoumission from '../hooks/useSoumission';
+import { usePagination, BarrePagination } from '../components/Pagination';
 
 const styles = {
   boutonPrimaire: {
@@ -379,6 +380,7 @@ export default function ListeFournisseurs() {
     f.telephone?.includes(recherche)
   );
 
+  const pg = usePagination(fournisseursFiltres);
   if (loading) return <div style={{ textAlign: 'center', padding: '50px' }}>Chargement...</div>;
 
   return (
@@ -453,7 +455,7 @@ export default function ListeFournisseurs() {
               </tr>
             </thead>
             <tbody>
-              {fournisseursFiltres.map((f, i) => (
+              {pg.items.map((f, i) => (
                 <tr key={f.id} style={{
                   background: i % 2 === 0 ? 'white' : '#fafafa',
                   borderBottom: '1px solid #f0f0f0'
@@ -526,6 +528,7 @@ export default function ListeFournisseurs() {
             </tbody>
           </table>
         )}
+          <BarrePagination p={pg} />
       </div>
     </div>
   );

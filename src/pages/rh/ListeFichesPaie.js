@@ -3,6 +3,7 @@ import React, { useState, useEffect } from 'react';
 import { toast } from 'react-toastify';
 import { repartirParSemaines, heuresExonereesIrsa, HS_MAX_PAR_SEMAINE } from '../../utils/heuresSup';
 import { useAuth } from '../../context/AuthContext';
+import { usePagination, BarrePagination } from '../../components/Pagination';
 const API_URL = process.env.REACT_APP_API_URL?.replace('/api', '') || 'http://localhost:5000';
 
 const styles = {
@@ -1354,6 +1355,7 @@ export default function ListeFichesPaie() {
     setTri(t => t.cle === cle ? { cle, sens: t.sens === 'asc' ? 'desc' : 'asc' } : { cle, sens: 'asc' });
   }
 
+  const pg = usePagination(fichesFiltrees);
   if (loading) return <div style={{ textAlign: 'center', padding: '50px' }}>Chargement...</div>;
 
   return (
@@ -1583,7 +1585,7 @@ export default function ListeFichesPaie() {
               </tr>
             </thead>
             <tbody>
-              {fichesFiltrees.map((f, i) => {
+              {pg.items.map((f, i) => {
                 const statut = couleurStatut(f.statut);
                 const estSelectionnee = selection.includes(f.id);
                 return (
@@ -1661,6 +1663,7 @@ export default function ListeFichesPaie() {
             </tbody>
           </table>
         )}
+          <BarrePagination p={pg} />
       </div>
     </div>
   );

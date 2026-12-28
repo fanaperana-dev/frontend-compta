@@ -3,6 +3,7 @@ import { toast } from 'react-toastify';
 import { useAuth } from '../context/AuthContext';
 import { clientService } from '../services/api';
 import useSoumission from '../hooks/useSoumission';
+import { usePagination, BarrePagination } from '../components/Pagination';
 
 const styles = {
   boutonPrimaire: {
@@ -404,6 +405,7 @@ export default function Clients() {
     return matchRecherche && matchActif;
   });
 
+  const pg = usePagination(clientsFiltres);
   if (loading) return (
     <div style={{ textAlign: 'center', padding: '50px' }}>
       Chargement...
@@ -507,7 +509,7 @@ export default function Clients() {
               </tr>
             </thead>
             <tbody>
-              {clientsFiltres.map((client, i) => (
+              {pg.items.map((client, i) => (
                 <tr
                   key={client.id}
                   style={{
@@ -581,6 +583,7 @@ export default function Clients() {
             </tbody>
           </table>
         )}
+          <BarrePagination p={pg} />
       </div>
     </div>
   );

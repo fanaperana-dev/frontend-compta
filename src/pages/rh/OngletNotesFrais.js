@@ -3,6 +3,7 @@ import { toast } from 'react-toastify';
 import { useAuth } from '../../context/AuthContext';
 import { categoriesDepenses } from '../FacturesFournisseurs';
 import useModesPaiement from '../../hooks/useModesPaiement';
+import { usePagination, BarrePagination } from '../../components/Pagination';
 const API_URL = process.env.REACT_APP_API_URL?.replace('/api', '') || 'http://localhost:5000';
 
 // Catégories d'une note de frais : les comptes de charges (classe 6), hors charges de personnel (64, saisies dans les fiches de paie)
@@ -271,6 +272,7 @@ export default function OngletNotesFrais() {
       && (!r || `${n.numero} ${nomSalarie(n.salarie)} ${n.intitule} ${n.categorie} ${n.sous_categorie}`.toLowerCase().includes(r));
   });
 
+  const pg = usePagination(lignes);
   if (loading) return <p style={{ padding: '20px' }}>Chargement…</p>;
 
   return (
@@ -302,7 +304,7 @@ export default function OngletNotesFrais() {
               {lignes.length === 0 && (
                 <tr><td style={{ ...styles.td, textAlign: 'center', color: '#888' }} colSpan={9}>Aucune note de frais.</td></tr>
               )}
-              {lignes.map(n => (
+              {pg.items.map(n => (
                 <tr key={n.id}>
                   <td style={{ ...styles.td, whiteSpace: 'nowrap' }}>{n.numero}</td>
                   <td style={{ ...styles.td, whiteSpace: 'nowrap' }}>{fmtDate(n.date_note)}</td>
@@ -340,6 +342,7 @@ export default function OngletNotesFrais() {
               ))}
             </tbody>
           </table>
+          <BarrePagination p={pg} />
         </div>
       </div>
 

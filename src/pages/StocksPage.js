@@ -5,6 +5,7 @@ import { stockService } from '../services/api';
 import useSoumission from '../hooks/useSoumission';
 import { trouverSimilaires, nettoyerDesignation, nettoyerFamille, listerFamilles, familleExistante, normaliserDesignation as normaliserFamille } from '../utils/similitudeArticles';
 import { groupesStock, compteStockArticle, groupeDeCompte, groupeStock, libelleCompte, texteCompte } from '../utils/comptesStock';
+import { usePagination, BarrePagination } from '../components/Pagination';
 
 const styles = {
   boutonPrimaire: {
@@ -1166,6 +1167,8 @@ export default function StocksPage() {
     !filtreArticle || m.article_id === filtreArticle
   );
 
+  const pg0 = usePagination(articlesFiltres);
+  const pg1 = usePagination(mouvementsFiltres);
   if (loading) return <div style={{ textAlign: 'center', padding: '50px' }}>Chargement...</div>;
 
   return (
@@ -1497,6 +1500,7 @@ export default function StocksPage() {
               ))}
             </tbody>
           </table>
+          <BarrePagination p={pg0} />
         </div>
       )}
 
@@ -1565,7 +1569,7 @@ export default function StocksPage() {
               </tr>
             </thead>
             <tbody>
-              {mouvementsFiltres.map((m, i) => {
+              {pg1.items.map((m, i) => {
                 const type = typesMouvement.find(t => t.key === m.type_mouvement);
                 const estEntree = ['ENTREE_ACHAT', 'ENTREE_FABRICATION', 'ANNULATION_VENTE', 'ANNULATION_BON', 'ENTREE_INVENTAIRE'].includes(m.type_mouvement);
                 return (
@@ -1605,6 +1609,7 @@ export default function StocksPage() {
               })}
             </tbody>
           </table>
+          <BarrePagination p={pg1} />
         </div>
       )}
     </div>

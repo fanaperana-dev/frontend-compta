@@ -5,6 +5,7 @@ import { useAuth } from '../../context/AuthContext';
 import useSoumission from '../../hooks/useSoumission';
 import HistoriqueSalarie from './HistoriqueSalarie';
 import useModesPaiement from '../../hooks/useModesPaiement';
+import { usePagination, BarrePagination } from '../../components/Pagination';
 const API_URL = process.env.REACT_APP_API_URL?.replace('/api', '') || 'http://localhost:5000';
 const styles = {
   boutonPrimaire: {
@@ -525,6 +526,7 @@ export default function ListeSalaries({ cadre = false }) {
     return matchStatut && matchRecherche;
   });
 
+  const pg = usePagination(salariesFiltres);
   if (loading) return <div style={{ textAlign: 'center', padding: '50px' }}>Chargement...</div>;
 
   return (
@@ -613,7 +615,7 @@ export default function ListeSalaries({ cadre = false }) {
               </tr>
             </thead>
             <tbody>
-              {salariesFiltres.map((s, i) => {
+              {pg.items.map((s, i) => {
                 const statut = couleurStatutEmploi(s.statut_emploi);
                 return (
                   <tr key={s.id} style={{ background: i % 2 === 0 ? 'white' : '#fafafa',
@@ -693,6 +695,7 @@ export default function ListeSalaries({ cadre = false }) {
             </tbody>
           </table>
         )}
+          <BarrePagination p={pg} />
       </div>
     </div>
   );

@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { toast } from 'react-toastify';
 import { useAuth } from '../../context/AuthContext';
 import { repartirParMois } from '../../utils/repartitionConges';
+import { usePagination, BarrePagination } from '../../components/Pagination';
 const API_URL = process.env.REACT_APP_API_URL?.replace('/api', '') || 'http://localhost:5000';
 
 const styles = {
@@ -316,6 +317,8 @@ export default function OngletConges() {
     return l ? `${l.nom} ${l.prenom}` : '—';
   };
 
+  const pg0 = usePagination(lignes);
+  const pg1 = usePagination(demandesFiltrees);
   if (loading) return <p style={{ padding: '20px' }}>Chargement…</p>;
 
   return (
@@ -365,6 +368,7 @@ export default function OngletConges() {
               ))}
             </tbody>
           </table>
+          <BarrePagination p={pg0} />
         </div>
         <p style={{ fontSize: '11px', color: '#888', marginBottom: 0 }}>
           Solde = jours de congé restants à la fin du mois précédent, sans les 2,5 j qui seront acquis sur le mois en cours. Clique sur le titre d'une colonne pour trier.
@@ -393,7 +397,7 @@ export default function OngletConges() {
               {demandesFiltrees.length === 0 && (
                 <tr><td style={{ ...styles.td, textAlign: 'center', color: '#888' }} colSpan={9}>Aucune demande.</td></tr>
               )}
-              {demandesFiltrees.map(d => (
+              {pg1.items.map(d => (
                 <tr key={d.id}>
                   <td style={styles.td}>{nomSalarie(d.salarie_id)}</td>
                   <td style={styles.td}>{fmtDate(d.date_debut)}</td>
@@ -423,6 +427,7 @@ export default function OngletConges() {
               ))}
             </tbody>
           </table>
+          <BarrePagination p={pg1} />
         </div>
       </div>
 

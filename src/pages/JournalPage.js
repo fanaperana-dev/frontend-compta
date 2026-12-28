@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import { useBanques, useOptionBanques } from '../hooks/useModesPaiement';
 import GestionComptesBancaires from '../components/GestionComptesBancaires';
 import useSoumission from '../hooks/useSoumission';
+import { usePagination, BarrePagination } from '../components/Pagination';
 const API_URL = process.env.REACT_APP_API_URL?.replace('/api', '') || 'http://localhost:5000';
 const styles = {
   boutonPrimaire: {
@@ -195,6 +196,7 @@ async function sauvegarderSoldesOuverture() {
     ? Number(operations[operations.length - 1].solde_cumul)
     : 0;
 
+  const pg = usePagination(operations);
   if (loading) return <div style={{ textAlign: 'center', padding: '50px' }}>Chargement...</div>;
 
   return (
@@ -339,7 +341,7 @@ async function sauvegarderSoldesOuverture() {
               </tr>
             </thead>
             <tbody>
-              {operations.map((op, i) => (
+              {pg.items.map((op, i) => (
                 <tr key={op.id} style={{
                   background: i % 2 === 0 ? 'white' : '#fafafa',
                   borderBottom: '1px solid #f0f0f0'
@@ -395,6 +397,7 @@ async function sauvegarderSoldesOuverture() {
             </tfoot>
           </table>
         )}
+          <BarrePagination p={pg} />
       </div>
     </div>
   );

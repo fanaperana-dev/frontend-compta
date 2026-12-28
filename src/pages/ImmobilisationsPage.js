@@ -6,6 +6,7 @@ import { immobilisationService } from '../services/api';
 import * as XLSX from 'xlsx';
 import useSoumission from '../hooks/useSoumission';
 import { TYPES_BIEN, typeBien, devinerTypeBien, ajouterAnnees } from '../utils/dureesAmortissement';
+import { usePagination, BarrePagination } from '../components/Pagination';
 
 // Tous les montants affichés avec 2 décimales
 const FMT2 = { minimumFractionDigits: 2, maximumFractionDigits: 2 };
@@ -556,6 +557,7 @@ const [loadingTableau, setLoadingTableau] = useState(false);
     toast.success('Export Excel généré !');
   }
 
+  const pg = usePagination(immobilisations);
   if (loading) return <div style={{ textAlign: 'center', padding: '50px' }}>Chargement...</div>;
 
   // Immobilisations sorties durant N-1 et N-2 : fin d'amortissement (valeur de sortie 0) ou cession / vente
@@ -677,7 +679,7 @@ const [loadingTableau, setLoadingTableau] = useState(false);
               </tr>
             </thead>
             <tbody>
-              {immobilisations.map((immo, i) => (
+              {pg.items.map((immo, i) => (
                 <tr key={immo.id} style={{
                   background: !immo.actif ? '#fafafa' : i % 2 === 0 ? 'white' : '#fafafa',
                   borderBottom: '1px solid #f0f0f0',
@@ -736,6 +738,7 @@ const [loadingTableau, setLoadingTableau] = useState(false);
               ))}
             </tbody>
           </table>
+          <BarrePagination p={pg} />
         </div>
       )}
 

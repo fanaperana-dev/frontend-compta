@@ -3,6 +3,7 @@ import { toast } from 'react-toastify';
 import { useAuth } from '../context/AuthContext';
 import { tiersListeService } from '../services/api';
 import useSoumission from '../hooks/useSoumission';
+import { usePagination, BarrePagination } from '../components/Pagination';
 
 const styles = {
   boutonPrimaire: {
@@ -274,6 +275,7 @@ export default function ListeTiers() {
     t.telephone?.includes(recherche)
   );
 
+  const pg = usePagination(tiersFiltres);
   if (loading) return <div style={{ textAlign: 'center', padding: '50px' }}>Chargement...</div>;
 
   return (
@@ -327,7 +329,7 @@ export default function ListeTiers() {
               </tr>
             </thead>
             <tbody>
-              {tiersFiltres.map((t, i) => (
+              {pg.items.map((t, i) => (
                 <tr key={t.id} style={{ background: i % 2 === 0 ? 'white' : '#fafafa', borderBottom: '1px solid #f0f0f0' }}>
                   <td style={{ padding: '10px', fontSize: '13px', fontWeight: 'bold', color: '#004d5a' }}>{t.code_tiers}</td>
                   <td style={{ padding: '10px', fontSize: '13px' }}>{t.nom}</td>
@@ -373,6 +375,7 @@ export default function ListeTiers() {
             </tbody>
           </table>
         )}
+          <BarrePagination p={pg} />
       </div>
     </div>
   );

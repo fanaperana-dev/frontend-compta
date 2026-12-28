@@ -3,6 +3,7 @@ import { toast } from 'react-toastify';
 import { useAuth } from '../../context/AuthContext';
 import { repartirParMois } from '../../utils/repartitionConges';
 import { joursCalendaires, nomPieceJointe } from '../../utils/absencesJustifiees';
+import { usePagination, BarrePagination } from '../../components/Pagination';
 const API_URL = process.env.REACT_APP_API_URL?.replace('/api', '') || 'http://localhost:5000';
 
 const styles = {
@@ -212,6 +213,7 @@ export default function OngletAbsencesJustifiees() {
       && (!r || `${a.matricule} ${a.nom_salarie} ${a.prenom_salarie} ${a.motif}`.toLowerCase().includes(r));
   });
 
+  const pg = usePagination(lignes);
   if (loading) return <p style={{ padding: '20px' }}>Chargement…</p>;
 
   return (
@@ -244,7 +246,7 @@ export default function OngletAbsencesJustifiees() {
               {lignes.length === 0 && (
                 <tr><td style={{ ...styles.td, textAlign: 'center', color: '#888' }} colSpan={8}>Aucune absence justifiée.</td></tr>
               )}
-              {lignes.map(a => (
+              {pg.items.map(a => (
                 <tr key={a.id}>
                   <td style={styles.td}>{a.matricule}</td>
                   <td style={{ ...styles.td, fontWeight: 'bold' }}>{[a.nom_salarie, a.prenom_salarie].filter(Boolean).join(' ')}</td>
@@ -280,6 +282,7 @@ export default function OngletAbsencesJustifiees() {
               ))}
             </tbody>
           </table>
+          <BarrePagination p={pg} />
         </div>
       </div>
 
