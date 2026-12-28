@@ -120,7 +120,7 @@ const modules = [
       '15000000', 'LINEAIRE', 'Toyota Madagascar',
       'FAC-2026-001', 'Siège social']]
 }
-];
+].filter(m => m.key !== 'fiches-paie'); // les fiches de paie en masse se créent dans RH (option « Import Excel RH »)
 
 export default function SuperAdminImport() {
   const [entreprises, setEntreprises] = useState([]);
