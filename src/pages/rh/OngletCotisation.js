@@ -5,6 +5,7 @@ import { toast } from 'react-toastify';
 import { useAuth } from '../../context/AuthContext';
 import useSoumission from '../../hooks/useSoumission';
 import { tiersService } from '../../services/api';
+import useModesPaiement from '../../hooks/useModesPaiement';
 const API_URL = process.env.REACT_APP_API_URL?.replace('/api', '') || 'http://localhost:5000';
 const styles = {
   boutonSecondaire: {
@@ -88,7 +89,7 @@ function moisDeColonne(d, i, moisTries) {
 }
 
 // ───────────── Paiement de la CNAPS / OSTIE / IRSA ─────────────
-const MODES_PAIEMENT = ['Virement bancaire', 'Carte bancaire', 'Chèque', 'Espèces', 'Airtel money', 'Orange money', 'Mvola', 'Autre'];
+const MODES_PAIEMENT_BASE = ['Virement bancaire', 'Carte bancaire', 'Chèque', 'Espèces', 'Airtel money', 'Orange money', 'Mvola', 'Autre'];
 // moyen de paiement -> compte de trésorerie de la dépense (mêmes valeurs que le formulaire Tiers)
 const DEPENSE_PAR_MODE = {
   'Virement bancaire': 'Dépenses banque', 'Carte bancaire': 'Dépenses banque', 'Chèque': 'Dépenses banque', 'Autre': 'Dépenses banque',
@@ -103,6 +104,7 @@ const PAIEMENT_PAR_TYPE = {
 };
 
 function ModalPaiementCotisation({ type, moisSelectionnes, montantInitial, detailMontant, entrepriseId, onClose }) {
+  const MODES_PAIEMENT = useModesPaiement(MODES_PAIEMENT_BASE);
   const cfg = PAIEMENT_PAR_TYPE[type];
   const { enCours, soumettre } = useSoumission();
   const moisTexte = trierMois(moisSelectionnes).map(m => m.toLowerCase()).join(' - ');
