@@ -7,6 +7,7 @@ import ModalClassementFacture from '../components/ModalClassementFacture';
 import ModalClassementLignes from '../components/ModalClassementLignes';
 import FormulaireFactureIntelligente from '../components/FormulaireFactureIntelligente';
 import ReglementDevise, { resteEnDevise, EquivalentDevise } from '../components/ReglementDevise';
+import RetenuesSource, { ChampsRetenue } from '../components/RetenuesSource';
 import useModesPaiement from '../hooks/useModesPaiement';
 import { exporterDoubleEcriture, dansPeriode, ChampsPeriode } from '../utils/exportDoubleEcriture';
 
@@ -368,6 +369,8 @@ export default function FacturesFournisseurs() {
   const [montantPaiement, setMontantPaiement] = useState('');
   const [modePaiement, setModePaiement] = useState('');
   const [datePaiement, setDatePaiement] = useState('');
+  const [retenue, setRetenue] = useState({ type: '', taux: '', aCharge: false }); // retenue à la source IRNR / IRCM
+  const [voirRetenues, setVoirRetenues] = useState(false);
   const [regDevise, setRegDevise] = useState({ montant_devise: '', taux_change: '', modifie: false }); // facture en devise
 
   const statuts = ['TOUS', 'EN_ATTENTE', 'PAIEMENT_PARTIEL', 'PAYEE', 'EN_RETARD', 'ANNULEE'];
@@ -589,9 +592,10 @@ export default function FacturesFournisseurs() {
           onClose={() => { setModalOuvert(null); setFactureSelectionnee(null); }}
         />
       )}
+      {voirRetenues && <RetenuesSource entrepriseId={entreprise.id} styles={styles} onClose={() => setVoirRetenues(false)} />}
       {modalPaiement && (() => {
         const reste = Math.max(0, Math.round((Number(modalPaiement.montant) - Number(modalPaiement.montant_paye || 0)) * 100) / 100);
-        const fermer = () => { setModalPaiement(null); setMontantPaiement(''); setModePaiement(''); };
+        const fermer = () => { setModalPaiement(null); setMontantPaiement(''); setModePaiement(''); setRetenue({ type: '', taux: '', aCharge: false }); };
         const enDevise = modalPaiement.devise && modalPaiement.devise !== 'MGA' && Number(modalPaiement.taux_change) > 0;
         return (
           <div style={styles.modal}>
@@ -615,6 +619,7 @@ export default function FacturesFournisseurs() {
                   onChange={e => setMontantPaiement(e.target.value)} placeholder="Montant payé..." />
               </div>
               )}
+              {!enDevise && <ChampsRetenue montant={montantPaiement} valeur={retenue} styles={styles} onChange={(p) => setRetenue((r) => ({ ...r, ...p }))} />}
               <div style={{ marginBottom: '12px' }}>
                 <label style={styles.label}>Mode de paiement *</label>
                 <select style={styles.input} value={modePaiement} onChange={e => setModePaiement(e.target.value)}>
@@ -649,6 +654,18 @@ export default function FacturesFournisseurs() {
                     if (Number(montantPaiement) > reste + 0.01) { toast.error(`Le paiement dépasse le reste à payer (${reste.toLocaleString('fr-FR')} Ar).`); return; }
                     if (!modePaiement) { toast.error('Choisis le mode de paiement.'); return; }
                     if (!datePaiement) { toast.error('Choisis la date du paiement.'); return; }
+                    if (retenue.type) {
+                      try {
+                        await fournisseurService.paiementRetenue(modalPaiement.id, {
+                          montant: Number(montantPaiement), type: retenue.type, taux: retenue.taux === '' ? undefined : Number(retenue.taux), a_charge: !!retenue.aCharge,
+                          mode_paiement: modePaiement, date_paiement: datePaiement
+                        });
+                        toast.success('Paiement avec retenue enregistré !');
+                        fermer();
+                        chargerDonnees();
+                      } catch (err) { toast.error(err.response?.data?.message || 'Erreur enregistrement paiement.'); }
+                      return;
+                    }
                     try {
                       await fournisseurService.enregistrerPaiement(modalPaiement.id, {
                         montant_paye: Number(montantPaiement), mode_paiement: modePaiement, date_paiement: datePaiement
@@ -745,6 +762,7 @@ export default function FacturesFournisseurs() {
           </div>
           <ChampsPeriode dateDebut={dateDebut} dateFin={dateFin} setDateDebut={setDateDebut} setDateFin={setDateFin} styles={styles} setPage={setPage} />
           <button style={{ ...styles.boutonSecondaire, color: '#2e7d32', borderColor: '#2e7d32' }} onClick={exporterExcel}>📊 Excel</button>
+          <button style={styles.boutonSecondaire} onClick={() => setVoirRetenues(true)}>🧾 Retenues IRNR / IRCM</button>
         </div>
 
         {/* Filtres statut */}

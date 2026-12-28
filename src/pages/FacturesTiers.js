@@ -184,6 +184,8 @@ const categoriesTiers = {
     '443 - Opérations particulières avec l\'État',
     '444 - État - impôts sur les résultats',
     '445 - État - taxes sur le chiffre d\'affaires',
+    '4423 - État - IRNR retenu (versement)',
+    '4424 - État - IRCM retenu (versement)',
     '447 - État - autres impôts et versements',
     '448 - État - charges à payer et produits à recevoir'
   ],
