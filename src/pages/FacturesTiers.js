@@ -249,7 +249,8 @@ const categoriesTiers = {
     '632 - Autres impôts, taxes et versements assimilés'
   ],
   '64 - Charges de personnel': [
-    '644 - Rémunérations des dirigeants'
+    '644 - Rémunérations des dirigeants',
+    '645 - Charges de sécurité sociale et de prévoyance'
   ],
   '65 - Autres charges des activités ordinaires': [
     '652 - Pertes sur cessions d\'actifs non courants',
@@ -264,6 +265,9 @@ const categoriesTiers = {
     '661 - Charges d\'intérêts',
     '666 - Pertes de change',
     '668 - Autres charges financières'
+  ],
+  '67 - Éléments extraordinaires (charges)': [
+    '672 - Charges sur exercices antérieurs'
   ],
   '69 - Impôts sur les bénéfices': [
     '695 - Impôts sur les bénéfices basés sur le résultat des activités ordinaires',
