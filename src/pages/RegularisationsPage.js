@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import { styles, fmt, SelecteurAnnee } from './EtatsCommuns';
 import RepartitionFactures from '../components/RepartitionFactures';
 import SaisieSansFacture from '../components/SaisieSansFacture';
+import ChargesAPayerAttendues from '../components/ChargesAPayerAttendues';
 
 // Aide « quand utiliser la répartition ? » (texte affiché en haut de la page)
 export const CAS_A_UTILISER = [
@@ -28,11 +29,16 @@ export default function RegularisationsPage() {
   // en janvier-mars on prépare surtout l'exercice qui vient de se terminer
   const [annee, setAnnee] = React.useState(maintenant.getMonth() <= 2 ? maintenant.getFullYear() - 1 : maintenant.getFullYear());
   const [donnees, setDonnees] = React.useState({ regularisations: [], automatiques: [], cloture: false });
+  const [attendues, setAttendues] = React.useState({ suggestions: [], factures_candidates: [] });
   const charger = React.useCallback(async () => {
     try {
       const res = await api.get(`/comptabilite/etats/regularisations/${entreprise.id}/${annee}`);
       setDonnees(res.data);
     } catch (e) { toast.error('Erreur chargement des régularisations.'); }
+    try {
+      const a = await api.get(`/comptabilite/etats/regularisations/${entreprise.id}/${annee}/charges-attendues`);
+      setAttendues({ suggestions: a.data.suggestions || [], factures_candidates: a.data.factures_candidates || [] });
+    } catch (e) { setAttendues({ suggestions: [], factures_candidates: [] }); }
   }, [entreprise.id, annee]);
   React.useEffect(() => { charger(); }, [charger]);
 
@@ -74,7 +80,9 @@ export default function RegularisationsPage() {
 
       <RepartitionFactures entrepriseId={entreprise.id} annee={annee} />
 
-      <SaisieSansFacture entrepriseId={entreprise.id} annee={annee} saisies={donnees.regularisations} clos={!!clos} recharger={charger} />
+      <ChargesAPayerAttendues entrepriseId={entreprise.id} annee={annee} suggestions={attendues.suggestions} clos={!!clos} recharger={charger} />
+
+      <SaisieSansFacture entrepriseId={entreprise.id} annee={annee} saisies={donnees.regularisations} clos={!!clos} recharger={charger} candidates={attendues.factures_candidates} />
 
       {donnees.automatiques.length > 0 && (
         <>
