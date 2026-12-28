@@ -17,10 +17,11 @@ const s = {
 
 /** Gestion des comptes bancaires de l'entreprise (ouverte depuis la page Journal). */
 export default function GestionComptesBancaires({ onClose }) {
-  const { entreprise } = useAuth();
+  const { entreprise, moduleActif } = useAuth();
+  const devisesActives = moduleActif('devises'); // option « Devises » : compte en EUR ou USD
   const [banques, setBanques] = useState([]);
   const [max, setMax] = useState(9);
-  const [form, setForm] = useState({ libelle: '', banque: '', numero_compte: '' });
+  const [form, setForm] = useState({ libelle: '', banque: '', numero_compte: '', devise: 'MGA' });
   const [nomBanquePrincipale, setNomBanquePrincipale] = useState('Banque principale');
   const [enCours, setEnCours] = useState(false);
 
@@ -43,7 +44,7 @@ export default function GestionComptesBancaires({ onClose }) {
       const d = await res.json();
       if (!d.success) throw new Error(d.message);
       toast.success('Compte bancaire ajouté.');
-      setForm({ libelle: '', banque: '', numero_compte: '' });
+      setForm({ libelle: '', banque: '', numero_compte: '', devise: 'MGA' });
       await recharger();
     } catch (e) { toast.error(e.message || 'Erreur.'); }
     setEnCours(false);
@@ -82,7 +83,7 @@ export default function GestionComptesBancaires({ onClose }) {
         {banques.map(b => (
           <div key={b.id} style={{ ...s.ligne, opacity: b.actif === false ? 0.5 : 1 }}>
             <div style={{ flex: 1 }}>
-              <strong>n°{b.numero_ordre} – {b.libelle}</strong>{b.numero_ordre === 1 && <span style={{ fontSize: '11px', color: '#2e7d32' }}> (par défaut)</span>}
+              <strong>n°{b.numero_ordre} – {b.libelle}</strong>{b.devise && b.devise !== 'MGA' && <span style={{ fontSize: '11px', background: '#e3f2fd', color: '#0d47a1', borderRadius: '4px', padding: '1px 6px', marginLeft: '6px' }}>compte en {b.devise}</span>}{b.numero_ordre === 1 && <span style={{ fontSize: '11px', color: '#2e7d32' }}> (par défaut)</span>}
               <div style={{ fontSize: '12px', color: '#666' }}>
                 {[b.banque, b.numero_compte].filter(Boolean).join(' · ') || '—'} · journal {b.type_journal} · compte {b.compte}
               </div>
@@ -102,7 +103,14 @@ export default function GestionComptesBancaires({ onClose }) {
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
               <input style={s.input} placeholder="Nom du compte (ex. BOA courant) *" value={form.libelle} onChange={e => setForm({ ...form, libelle: e.target.value })} />
               <input style={s.input} placeholder="Banque (facultatif)" value={form.banque} onChange={e => setForm({ ...form, banque: e.target.value })} />
-              <input style={{ ...s.input, gridColumn: 'span 2' }} placeholder="Numéro de compte / RIB (facultatif)" value={form.numero_compte} onChange={e => setForm({ ...form, numero_compte: e.target.value })} />
+              <input style={{ ...s.input, gridColumn: devisesActives ? 'auto' : 'span 2' }} placeholder="Numéro de compte / RIB (facultatif)" value={form.numero_compte} onChange={e => setForm({ ...form, numero_compte: e.target.value })} />
+              {devisesActives && (
+                <select style={s.input} value={form.devise} onChange={e => setForm({ ...form, devise: e.target.value })} title="La devise ne peut plus être changée après la création">
+                  <option value="MGA">Compte en Ariary</option>
+                  <option value="EUR">Compte en euros (EUR)</option>
+                  <option value="USD">Compte en dollars (USD)</option>
+                </select>
+              )}
             </div>
             <button style={{ ...s.bouton, marginTop: '10px' }} disabled={enCours} onClick={ajouter}>Ajouter</button>
           </div>

@@ -13,6 +13,7 @@ export const menuItems = [
   { path: '/production', icon: '🏭', label: 'Production', module: 'production' },
   { path: '/immobilisations', icon: '🏗️', label: 'Immobilisations', module: 'immobilisations' },
   { path: '/comptabilite/compte-courant', icon: '🤝', label: 'Compte courant associés', module: 'comptabilite' },
+  { path: '/devises', icon: '💱', label: 'Devises', module: 'devises' },
   { path: '/journal', icon: '🔢', label: 'Journal', module: 'journal' },
   { path: '/comptabilite/resultat', icon: '📑', label: 'Compte de résultat', module: 'comptabilite' },
   { path: '/comptabilite/resultat-fonction', icon: '🧮', label: 'Résultat par fonction', module: 'comptabilite' },

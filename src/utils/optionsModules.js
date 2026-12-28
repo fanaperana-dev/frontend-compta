@@ -4,5 +4,6 @@ export const optionsModules = [
   { key: 'crm', label: '🤝 CRM (suivi des prospects)' },
   { key: 'banques', label: '🏦 Comptes bancaires multiples' },
   { key: 'import_excel_rh', label: '📥 Import Excel RH (valeurs de paie)' },
+  { key: 'devises', label: '💱 Devises (EUR, USD : factures, paiements, écarts de change)' },
   { key: 'facture_masse_etendue', label: '🧾 Facturation en masse étendue (plus de 250 factures)' }
 ];

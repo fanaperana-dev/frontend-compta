@@ -17,6 +17,7 @@ import StocksPage from './pages/StocksPage';
 import ProductionPage from './pages/ProductionPage';
 import ImmobilisationsPage from './pages/ImmobilisationsPage';
 import JournalPage from './pages/JournalPage';
+import DevisesPage from './pages/DevisesPage';
 import DashboardPage from './pages/DashboardPage';
 import ModuleProtege from './components/ModuleProtege';
 import SuperAdminEntreprises from './pages/superadmin/SuperAdminEntreprises';
@@ -159,6 +160,13 @@ function App() {
             </RouteProtegee>
           } />
           
+          <Route path="/devises" element={
+            <RouteProtegee>
+              <ModuleProtege module="devises">
+                <DevisesPage />
+              </ModuleProtege>
+            </RouteProtegee>
+          } />
           <Route path="/journal" element={
             <RouteProtegee>
               <ModuleProtege module="journal">
