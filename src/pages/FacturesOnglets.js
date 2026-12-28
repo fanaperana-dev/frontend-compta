@@ -6,9 +6,10 @@ import { useAuth } from '../context/AuthContext';
 import useSoumission from '../hooks/useSoumission';
 import { categoriesEtSousCategories } from '../utils/categoriesComptables';
 import { BlocTotauxFacture, estVenteDeBiens, useArticlesStock, SelecteurArticleLigne } from './Factures';
+import useModesPaiement from '../hooks/useModesPaiement';
 
 const MOIS = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
-const MODES_REMBOURSEMENT = ['Virement bancaire', 'Chèque', 'Espèces', 'Airtel money', 'Orange money', 'Mvola', 'Autre'];
+const MODES_REMBOURSEMENT_BASE = ['Virement bancaire', 'Chèque', 'Espèces', 'Airtel money', 'Orange money', 'Mvola', 'Autre'];
 
 const fr = n => (Number(n) || 0).toLocaleString('fr-FR', { maximumFractionDigits: 2 });
 const dateFr = d => (d ? new Date(d).toLocaleDateString('fr-FR') : '—');
@@ -416,6 +417,7 @@ export function ProformasOnglet({ entreprise, clients, tva, noteDefaut, onFactur
 // ───────────────────────────── AVOIRS ─────────────────────────────
 
 function FormulaireAvoir({ clients, entreprise_id, clientInitial, onSave, onCancel }) {
+  const MODES_REMBOURSEMENT = useModesPaiement(MODES_REMBOURSEMENT_BASE);
   const { enCours, soumettre } = useSoumission();
   const [form, setForm] = useState({
     client_id: clientInitial || '', facture_id: '', montant: '', mois: MOIS[new Date().getMonth()],

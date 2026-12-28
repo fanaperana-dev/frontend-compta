@@ -88,6 +88,13 @@ export const factureService = {
   creerMasse: (data) =>
     api.post('/factures/masse', data),
 
+  // Création en arrière-plan avec suivi d'avancement
+  demarrerMasse: (data) =>
+    api.post('/factures/masse/demarrer', data),
+
+  etatMasse: (tacheId, entrepriseId) =>
+    api.get(`/factures/masse/etat/${tacheId}`, { params: { entreprise_id: entrepriseId } }),
+
   modifier: (id, data) =>
     api.put(`/factures/${id}`, data),
 

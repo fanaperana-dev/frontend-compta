@@ -1,9 +1,13 @@
+import { useAvertirAvantQuitter } from '../../utils/avertirAvantQuitter';
 import { formater2Decimales } from '../../utils/excel2Decimales';
 import React, { useState, useEffect } from 'react';
 import { toast } from 'react-toastify';
 import { useAuth } from '../../context/AuthContext';
 import useSoumission from '../../hooks/useSoumission';
 import HistoriqueSalarie from './HistoriqueSalarie';
+import useModesPaiement from '../../hooks/useModesPaiement';
+import { lireFichierExcel } from '../../utils/importPaieExcel';
+import { preparerLignesSalaries, telechargerMatriceSalaries } from '../../utils/importSalairesExcel';
 const API_URL = process.env.REACT_APP_API_URL?.replace('/api', '') || 'http://localhost:5000';
 const styles = {
   boutonPrimaire: {
@@ -73,6 +77,7 @@ function couleurStatutEmploi(statut) {
 }
 
 function FormulaireSalarie({ salarie, cadre, onSave, onCancel }) {
+  const modesPaiementSalarie = useModesPaiement(['Virement bancaire', 'Espèces', 'Chèque', 'Airtel money', 'Orange money', 'Mvola']);
   const [form, setForm] = useState({
     nom: salarie?.nom || '',
     prenom: salarie?.prenom || '',
@@ -143,12 +148,7 @@ function FormulaireSalarie({ salarie, cadre, onSave, onCancel }) {
             <select style={styles.input} value={form.mode_paiement}
               onChange={e => setForm({ ...form, mode_paiement: e.target.value })}>
               <option value="">Sélectionner</option>
-              <option value="Virement bancaire">Virement bancaire</option>
-              <option value="Espèces">Espèces</option>
-              <option value="Chèque">Chèque</option>
-              <option value="Airtel money">Airtel money</option>
-              <option value="Orange money">Orange money</option>
-              <option value="Mvola">Mvola</option>
+              {modesPaiementSalarie.map(m => <option key={m} value={m}>{m}</option>)}
             </select>
           </div>
           <div>
@@ -372,8 +372,142 @@ function ModalStatut({ salarie, onSave, onCancel }) {
   );
 }
 
+
+// Option « Import Excel RH » : crée les salariés depuis la matrice (aperçu et contrôle avant l'envoi)
+function ModalImportSalaries({ entrepriseId, onTermine, onClose }) {
+  const [prep, setPrep] = useState(null);
+  const [nomFichier, setNomFichier] = useState('');
+  const [progression, setProgression] = useState(null); // { fait, total }
+  useAvertirAvantQuitter(!!progression);
+  const [bilan, setBilan] = useState(null);
+
+  async function choisirFichier(e) {
+    const f = e.target.files?.[0];
+    e.target.value = '';
+    if (!f) return;
+    try {
+      const rows = await lireFichierExcel(f);
+      setNomFichier(f.name);
+      setBilan(null);
+      setPrep(preparerLignesSalaries(rows));
+    } catch (err) {
+      toast.error('Fichier illisible. Utilise la matrice (.xlsx) ou un fichier CSV.');
+    }
+  }
+
+  async function importer() {
+    const TAILLE = 200;
+    const total = { importes: [], ignores: [], erreurs: [], avertissements: [] };
+    setProgression({ fait: 0, total: prep.lignes.length });
+    try {
+      for (let i = 0; i < prep.lignes.length; i += TAILLE) {
+        const res = await fetch(`${API_URL}/api/rh/salaries/import-excel`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('token')}` },
+          body: JSON.stringify({ entreprise_id: entrepriseId, lignes: prep.lignes.slice(i, i + TAILLE) })
+        });
+        const data = await res.json();
+        if (!data.success) throw new Error(data.message || 'Erreur import.');
+        Object.keys(total).forEach(k => total[k].push(...(data.resultats[k] || [])));
+        setProgression({ fait: Math.min(i + TAILLE, prep.lignes.length), total: prep.lignes.length });
+      }
+      toast.success(`${total.importes.length} salarié(s) créé(s) !`);
+    } catch (err) {
+      toast.error(`${err.message}${total.importes.length ? ` (${total.importes.length} déjà créé(s) : réimporte le même fichier, les salariés existants sont ignorés)` : ''}`);
+    }
+    setProgression(null);
+    setBilan(total);
+    setPrep(null);
+    onTermine();
+  }
+
+  const liste = (titre, items, couleur) => items.length > 0 && (
+    <div style={{ color: couleur, fontSize: '12px', margin: '6px 0' }}>
+      <strong>{titre} ({items.length})</strong> : {items.slice(0, 8).map(x => (typeof x === 'string' ? x : `${x.ligne} — ${x.raison || x.matricule}`)).join(' ; ')}{items.length > 8 ? ' …' : ''}
+    </div>
+  );
+
+  return (
+    <div style={styles.modal}>
+      <div style={styles.modalContent}>
+        <h3 style={{ color: '#004d5a', marginTop: 0 }}>📥 Importer des salariés depuis Excel</h3>
+        <p style={{ fontSize: '13px', color: '#555' }}>
+          Télécharge la matrice, remplis une ligne par salarié (le matricule est attribué par l'outil), puis importe-la.
+          Un salarié déjà enregistré (même nom, prénom et date d'embauche) est ignoré : pas de doublon si tu réimportes.
+        </p>
+        <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', marginBottom: '15px' }}>
+          <button type="button" style={styles.boutonSecondaire} onClick={telechargerMatriceSalaries}>📥 Matrice Excel</button>
+          <label style={{ ...styles.boutonSecondaire, display: 'inline-block' }}>
+            📤 Choisir le fichier
+            <input type="file" accept=".xlsx,.xls,.csv" onChange={choisirFichier} style={{ display: 'none' }} />
+          </label>
+        </div>
+
+        {prep?.erreurFatale && <div style={{ color: '#c62828', fontSize: '13px' }}>❌ {prep.erreurFatale}</div>}
+
+        {prep && !prep.erreurFatale && (
+          <div>
+            <div style={{ fontSize: '13px', marginBottom: '8px' }}>
+              « {nomFichier} » : <strong>{prep.lignes.length}</strong> ligne(s) lue(s)
+              {prep.problemes.length > 0 ? `, dont ${new Set(prep.problemes.map(p => p.ligne)).size} avec un problème (refusées à l'import).` : ', aucun problème détecté.'}
+            </div>
+            {liste('❌ À corriger dans le fichier', prep.problemes.map(p => ({ ligne: `ligne ${p.ligne}`, raison: p.raison })), '#c62828')}
+            {liste('ℹ️ Colonnes non reconnues (ignorées)', prep.colonnesIgnorees, '#8a5a00')}
+            <div style={{ overflowX: 'auto', maxHeight: '220px', border: '1px solid #e0e0e0', borderRadius: '6px', marginTop: '8px' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}>
+                <thead><tr style={{ background: '#004d5a', color: 'white' }}>
+                  {['Ligne', 'Nom', 'Prénom', 'Contrat', 'Embauche', 'Salaire de base'].map(h => <th key={h} style={{ padding: '6px', textAlign: 'left' }}>{h}</th>)}
+                </tr></thead>
+                <tbody>
+                  {prep.lignes.slice(0, 50).map(l => (
+                    <tr key={l._ligne} style={{ borderBottom: '1px solid #eee', background: prep.problemes.some(p => p.ligne === l._ligne) ? '#ffebee' : 'white' }}>
+                      <td style={{ padding: '4px 6px' }}>{l._ligne}</td><td style={{ padding: '4px 6px' }}>{l.nom}</td><td style={{ padding: '4px 6px' }}>{l.prenom}</td>
+                      <td style={{ padding: '4px 6px' }}>{l.type_contrat || 'CDI'}</td><td style={{ padding: '4px 6px' }}>{l.date_embauche}</td>
+                      <td style={{ padding: '4px 6px' }}>{Number(l.salaire_base || 0).toLocaleString('fr-FR')}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {prep.lignes.length > 50 && <div style={{ fontSize: '11px', color: '#666' }}>Aperçu des 50 premières lignes.</div>}
+          </div>
+        )}
+
+        {progression && (
+          <div style={{ margin: '12px 0' }}>
+            <div style={{ fontSize: '13px', marginBottom: '4px' }}>Import en cours : {progression.fait} / {progression.total}</div>
+            <div style={{ fontSize: '12px', color: '#c62828', fontWeight: 'bold', marginBottom: '4px' }}>⚠️ Ne quitte pas cette page et ne ferme pas l’onglet pendant l’import.</div>
+            <div style={{ background: '#c8e6c9', borderRadius: '6px', height: '10px', overflow: 'hidden' }}>
+              <div style={{ background: '#2e7d32', height: '100%', width: `${Math.round((progression.fait / Math.max(1, progression.total)) * 100)}%`, transition: 'width 0.3s' }} />
+            </div>
+          </div>
+        )}
+
+        {bilan && (
+          <div style={{ marginTop: '10px' }}>
+            <div style={{ fontSize: '13px' }}>✅ <strong>{bilan.importes.length}</strong> salarié(s) créé(s){bilan.importes.length > 0 ? ` (${bilan.importes[0].matricule}${bilan.importes.length > 1 ? ` à ${bilan.importes[bilan.importes.length - 1].matricule}` : ''})` : ''}.</div>
+            {liste('⚠️ Déjà enregistrés (ignorés)', bilan.ignores, '#8a5a00')}
+            {liste('❌ Refusés', bilan.erreurs, '#c62828')}
+            {liste('ℹ️ Corrections automatiques', bilan.avertissements, '#8a5a00')}
+          </div>
+        )}
+
+        <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end', marginTop: '20px' }}>
+          <button style={styles.boutonSecondaire} onClick={onClose} disabled={!!progression}>Fermer</button>
+          {prep && !prep.erreurFatale && (
+            <button style={styles.boutonPrimaire} onClick={importer} disabled={!!progression}>
+              {progression ? '⏳ Import…' : `Importer ${prep.lignes.length} salarié(s)`}
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function ListeSalaries({ cadre = false }) {
-  const { entreprise } = useAuth();
+  const { entreprise, moduleActif } = useAuth();
+  const importExcelActif = !cadre && moduleActif('import_excel_rh'); // option activée par le superadmin
   const [salaries, setSalaries] = useState([]);
   const [loading, setLoading] = useState(true);
   const [recherche, setRecherche] = useState('');
@@ -540,6 +674,13 @@ export default function ListeSalaries({ cadre = false }) {
           onCancel={() => { setModalOuvert(null); setSalarieSelectionne(null); }}
         />
       )}
+      {modalOuvert === 'import' && (
+        <ModalImportSalaries
+          entrepriseId={entreprise.id}
+          onTermine={chargerSalaries}
+          onClose={() => setModalOuvert(null)}
+        />
+      )}
       {modalOuvert === 'historique' && salarieSelectionne && (
         <HistoriqueSalarie
           salarie={salarieSelectionne}
@@ -565,6 +706,9 @@ export default function ListeSalaries({ cadre = false }) {
         <div style={{ display: 'flex', gap: '10px' }}>
           <button style={{ ...styles.boutonSecondaire, color: '#2e7d32', borderColor: '#2e7d32' }}
             onClick={exporterExcel}>📊 Excel</button>
+          {importExcelActif && (
+            <button style={styles.boutonSecondaire} onClick={() => setModalOuvert('import')}>📥 Import Excel</button>
+          )}
           <button style={styles.boutonPrimaire}
             onClick={() => { setSalarieSelectionne(null); setModalOuvert('formulaire'); }}>
             {cadre ? '+ Nouveau cadre' : '+ Nouveau salarié'}

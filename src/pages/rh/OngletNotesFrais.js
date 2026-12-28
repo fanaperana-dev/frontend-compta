@@ -2,11 +2,12 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { toast } from 'react-toastify';
 import { useAuth } from '../../context/AuthContext';
 import { categoriesDepenses } from '../FacturesFournisseurs';
+import useModesPaiement from '../../hooks/useModesPaiement';
 const API_URL = process.env.REACT_APP_API_URL?.replace('/api', '') || 'http://localhost:5000';
 
 // Catégories d'une note de frais : les comptes de charges (classe 6), hors charges de personnel (64, saisies dans les fiches de paie)
 const categoriesNotes = Object.fromEntries(Object.entries(categoriesDepenses).filter(([c]) => /^6/.test(c) && !/^64/.test(c)));
-const modesPaiement = ['Espèces', 'Virement bancaire', 'Chèque', 'Mvola', 'Orange Money', 'Airtel Money'];
+const MODES_PAIEMENT_BASE = ['Espèces', 'Virement bancaire', 'Chèque', 'Mvola', 'Orange Money', 'Airtel Money'];
 
 const styles = {
   bouton: { background: 'white', color: '#004d5a', border: '2px solid #004d5a', padding: '6px 12px', borderRadius: '6px', cursor: 'pointer', fontSize: '12px' },
@@ -126,6 +127,7 @@ function FormulaireNote({ salaries, initiale, onSave, onCancel }) {
 }
 
 function FormulairePaiement({ note, onPayer, onCancel }) {
+  const modesPaiement = useModesPaiement(MODES_PAIEMENT_BASE);
   const [form, setForm] = useState({ date_paiement: aujourdhui(), mode_paiement: 'Espèces' });
   const [fichier, setFichier] = useState(null);
   const [enCours, setEnCours] = useState(false);

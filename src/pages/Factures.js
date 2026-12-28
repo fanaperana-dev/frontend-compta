@@ -12,6 +12,8 @@ import FormulaireFactureClient from '../components/FormulaireFactureClient';
 import AnneeConcernee from '../components/AnneeConcernee';
 import { useAvertirAvantQuitter } from '../utils/avertirAvantQuitter';
 import { pdfEnCours, avancementPdf } from '../utils/pdfEnCours';
+import useModesPaiement from '../hooks/useModesPaiement';
+import { exporterDoubleEcriture, dansPeriode, ChampsPeriode } from '../utils/exportDoubleEcriture';
 
 // ré-exportés : d'autres pages (proformas…) les importent depuis ce fichier
 export { BlocTotauxFacture, estVenteDeBiens, useArticlesStock, SelecteurArticleLigne };
@@ -108,7 +110,7 @@ function FormulairePaiement({ facture, onSave, onCancel }) {
     date_encaissement: new Date().toISOString().split('T')[0]
   });
   const [fichierJustificatif, setFichierJustificatif] = useState(null);
-  const modesPaiement = [
+  const modesPaiement = useModesPaiement([
     'Virement bancaire',
     'Carte bancaire',
     'Chèque',
@@ -117,7 +119,7 @@ function FormulairePaiement({ facture, onSave, onCancel }) {
     'Orange money',
     'Mvola',
     
-    'Autre' ];
+    'Autre' ]);
 
   function handleTypePaiement(type) {
     setForm({
@@ -604,12 +606,16 @@ export default function Factures() {
   const [filtreStatut, setFiltreStatut] = useState('TOUS');
   const [filtreClient, setFiltreClient] = useState('');
   const [filtreMois, setFiltreMois] = useState('');
+  const [dateDebut, setDateDebut] = useState('');
+  const [dateFin, setDateFin] = useState('');
   const [page, setPage] = useState(1);
   const parPage = 20;
   const [recherche, setRecherche] = useState('');
   const [modalOuvert, setModalOuvert] = useState(null);
   const [suiviEnvoi, setSuiviEnvoi] = useState(null); // avancement de l'envoi des mails en masse
   useAvertirAvantQuitter(!!suiviEnvoi); // le navigateur demande confirmation avant de quitter pendant le traitement
+  const [suiviMasse, setSuiviMasse] = useState(null); // avancement de la création en masse
+  useAvertirAvantQuitter(!!suiviMasse); // le navigateur demande confirmation avant de quitter pendant le traitement
   const [factureSelectionnee, setFactureSelectionnee] = useState(null);
   const [selection, setSelection] = useState([]);
   const [lignesFactureSelectionnee, setLignesFactureSelectionnee] = useState([]);
@@ -691,30 +697,80 @@ function changerTri(colonne) {
     }
   }
 
+  // Création en masse : lancée en arrière-plan, puis suivie (x / total) jusqu'à la fin
   async function creerFacturesMasse(formData) {
-  try {
-    const res = await factureService.creerMasse({
+    const donnees = {
       entreprise_id: entreprise.id,
       date_facture: formData.date_facture,
       mois: formData.mois,
       annee_concernee: formData.annee_concernee,
       description: formData.description || `Abonnement mensuel - ${formData.mois}`,
       note: formData.note || ''
-    });
-    const r = res.data.resultats;
-    toast.success(`${r.creees?.length || 0} facture(s) créée(s) !`);
-    if (r.ignorees?.length > 0) {
-      toast.info(`${r.ignorees.length} client(s) ignoré(s) (déjà facturés).`);
+    };
+    try {
+      const demarrage = await factureService.demarrerMasse(donnees);
+      setModalOuvert(null);
+      suivreCreationMasse(demarrage.data.tache_id);
+    } catch (err) {
+      if (err.response?.status === 404) {
+        // Serveur pas encore à jour : ancienne création, en une seule attente
+        try {
+          const res = await factureService.creerMasse(donnees);
+          afficherBilanMasse(res.data.resultats);
+          setModalOuvert(null);
+          chargerDonnees();
+        } catch (e) {
+          toast.error(e.response?.data?.message || 'Erreur création en masse.');
+        }
+        return;
+      }
+      toast.error(err.response?.data?.message || 'Erreur création en masse.');
     }
-    if (r.erreurs?.length > 0) {
-      toast.error(`${r.erreurs.length} erreur(s).`);
-    }
-    setModalOuvert(null);
-    chargerDonnees();
-  } catch (err) {
-    toast.error('Erreur création en masse.');
   }
-}
+
+  function afficherBilanMasse(r) {
+    toast.success(`${r.creees?.length || 0} facture(s) créée(s) !`);
+    if (r.ignorees?.length > 0) toast.info(`${r.ignorees.length} client(s) ignoré(s) (déjà facturés).`);
+    if (r.erreurs?.length > 0) toast.error(`${r.erreurs.length} erreur(s) : ${r.erreurs.slice(0, 3).map(e => e.client).join(', ')}${r.erreurs.length > 3 ? '…' : ''}`);
+  }
+
+  async function suivreCreationMasse(tacheId) {
+    setSuiviMasse({ phase: 'Préparation', total: 0, traitees: 0 });
+    let echecsReseau = 0;
+    // Boucle d'interrogation toutes les 1,5 s (s'arrête à la fin ou si le suivi disparaît)
+    for (;;) {
+      await new Promise(r => setTimeout(r, 1500));
+      try {
+        const { data } = await factureService.etatMasse(tacheId, entreprise.id);
+        echecsReseau = 0;
+        setSuiviMasse(data);
+        if (data.etat === 'TERMINEE') {
+          setSuiviMasse(null);
+          afficherBilanMasse(data.resultats);
+          chargerDonnees();
+          return;
+        }
+        if (data.etat === 'ECHEC') {
+          setSuiviMasse(null);
+          toast.error(data.message || 'Échec de la création en masse.');
+          chargerDonnees();
+          return;
+        }
+      } catch (err) {
+        if (err.response?.status === 404) {
+          setSuiviMasse(null);
+          toast.warning('Suivi perdu (le serveur a redémarré ?). Vérifie la liste : les factures déjà créées sont conservées, relance pour les autres.');
+          chargerDonnees();
+          return;
+        }
+        if (++echecsReseau >= 10) {
+          setSuiviMasse(null);
+          toast.error('Connexion perdue pendant le suivi. Recharge la page pour voir où en est la création.');
+          return;
+        }
+      }
+    }
+  }
 
   async function envoyerFacture(facture) {
     try {
@@ -1024,10 +1080,8 @@ async function imprimerSelection() {
   }
 }
 
-function exporterExcel() {
-  const XLSX = require('xlsx');
-
-  const donnees = facturesFiltrees.map(f => ({
+async function exporterExcel() {
+  const operations = facturesFiltrees.map(f => ({
     'N° Facture': f.numero_facture,
     'Client': f.nom_client,
     'Email': f.email_client || '',
@@ -1041,22 +1095,16 @@ function exporterExcel() {
     'Mode paiement': f.mode_paiement || '',
     'Date paiement': f.date_paiement ? new Date(f.date_paiement).toLocaleDateString('fr-FR') : ''
   }));
-
-  const ws = XLSX.utils.json_to_sheet(donnees);
-
-  formater2Decimales(ws);
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, 'Factures');
-
-  // Ajuster la largeur des colonnes
-  ws['!cols'] = [
-    { wch: 15 }, { wch: 25 }, { wch: 30 }, { wch: 12 },
-    { wch: 15 }, { wch: 15 }, { wch: 18 }, { wch: 18 },
-    { wch: 15 }, { wch: 15 }, { wch: 20 }, { wch: 15 }
-  ];
-
-  XLSX.writeFile(wb, `Factures_${new Date().toLocaleDateString('fr-FR').replace(/\//g, '-')}.xlsx`);
-  toast.success('Export Excel téléchargé !');
+  try {
+    const nb = await exporterDoubleEcriture({
+      entrepriseId: entreprise.id, type: 'client', dateDebut, dateFin, tiers: filtreClient,
+      libelleTiers: filtreClient ? (clients.find(c => c.id === filtreClient) || {}).nom : '',
+      operations, nomFichier: 'Factures_clients',
+    });
+    toast.success(`Export Excel téléchargé (${nb} écritures) !`);
+  } catch (err) {
+    toast.error(`Export impossible : ${err.message}`);
+  }
 }
 
 function exporterCSV() {
@@ -1102,11 +1150,12 @@ function exporterCSV() {
   const matchStatut = filtreStatut === 'TOUS' || f.statut === filtreStatut;
   const matchClient = !filtreClient || f.client_id === filtreClient;
   const matchMois = !filtreMois || f.mois === filtreMois;
+  const matchPeriode = dansPeriode(f.date_facture, dateDebut, dateFin);
   const matchRecherche =
     !recherche ||
     f.numero_facture?.toLowerCase().includes(recherche.toLowerCase()) ||
     f.nom_client?.toLowerCase().includes(recherche.toLowerCase());
-  return matchStatut && matchClient && matchMois && matchRecherche;
+  return matchStatut && matchClient && matchMois && matchPeriode && matchRecherche;
 }).sort((a, b) => {
   let valA = a[triColonne] || '';
   let valB = b[triColonne] || '';
@@ -1285,6 +1334,7 @@ function exporterCSV() {
     ))}
   </select>
 </div>
+          <ChampsPeriode dateDebut={dateDebut} dateFin={dateFin} setDateDebut={setDateDebut} setDateFin={setDateFin} styles={styles} setPage={setPage} />
         </div>
 
         {/* Filtres statut */}
@@ -1323,6 +1373,20 @@ function exporterCSV() {
           </div>
           <div style={{ marginTop: '6px', fontSize: '12px' }}>
             Le traitement continue sur le serveur : ne quitte pas et ne ferme pas cette page, sinon tu ne verras pas le bilan. {suiviEnvoi.erreurs > 0 ? `⚠️ ${suiviEnvoi.erreurs} échec(s) pour l'instant.` : ''}
+            </div>
+          </div>
+        )}
+
+      {suiviMasse && (
+        <div style={{ background: '#e8f5e9', color: '#1b5e20', borderRadius: '8px', padding: '12px 14px', marginBottom: '10px', fontSize: '13px' }}>
+          <div style={{ marginBottom: '6px', fontWeight: 600 }}>
+            🧾 Création des factures en cours{suiviMasse.total > 0 ? ` : ${suiviMasse.traitees || 0} / ${suiviMasse.total}` : ` (${suiviMasse.phase || 'préparation'}…)`}
+          </div>
+          <div style={{ background: '#c8e6c9', borderRadius: '6px', height: '10px', overflow: 'hidden' }}>
+            <div style={{ background: '#2e7d32', height: '100%', width: `${suiviMasse.total > 0 ? Math.min(100, Math.round(((suiviMasse.traitees || 0) / suiviMasse.total) * 100)) : 3}%`, transition: 'width 0.4s' }} />
+          </div>
+          <div style={{ marginTop: '6px', fontSize: '12px' }}>
+            Le traitement continue sur le serveur : ne quitte pas et ne ferme pas cette page, sinon tu ne verras pas le bilan. {suiviMasse.erreurs > 0 ? `⚠️ ${suiviMasse.erreurs} erreur(s) pour l'instant.` : ''}
           </div>
         </div>
       )}

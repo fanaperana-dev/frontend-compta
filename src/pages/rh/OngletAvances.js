@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { toast } from 'react-toastify';
 import { useAuth } from '../../context/AuthContext';
+import useModesPaiement from '../../hooks/useModesPaiement';
 const API_URL = process.env.REACT_APP_API_URL?.replace('/api', '') || 'http://localhost:5000';
 
 const styles = {
@@ -38,7 +39,7 @@ const styles = {
   }
 };
 
-const modesPaiement = ['Espèces', 'Virement bancaire', 'Chèque', 'Mobile money'];
+const MODES_PAIEMENT_BASE = ['Espèces', 'Virement bancaire', 'Chèque', 'Mobile money'];
 const TYPES = {
   AVANCE_SALAIRE: 'Avance sur salaire',
   AVANCE_EXCEPTIONNELLE: 'Avance exceptionnelle'
@@ -61,6 +62,7 @@ function libelleMois(ym) {
 }
 
 function FormulaireAvance({ salaries, onSave, onCancel }) {
+  const modesPaiement = useModesPaiement(MODES_PAIEMENT_BASE);
   const [enCours, setEnCours] = useState(false);
   const [form, setForm] = useState({
     salarie_id: '',

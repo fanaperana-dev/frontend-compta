@@ -6,6 +6,8 @@ import useSoumission from '../hooks/useSoumission';
 import ModalClassementFacture from '../components/ModalClassementFacture';
 import { categoriesEtSousCategories } from '../utils/categoriesComptables';
 import AnneeConcernee from '../components/AnneeConcernee';
+import useModesPaiement, { useBanques } from '../hooks/useModesPaiement';
+import { exporterDoubleEcriture, dansPeriode, ChampsPeriode } from '../utils/exportDoubleEcriture';
 const API_URL = process.env.REACT_APP_API_URL?.replace('/api', '') || 'http://localhost:5000';
 const styles = {
   boutonPrimaire: {
@@ -312,7 +314,7 @@ function natureDepuisFacture(f) {
 
 const aujourdhui = () => new Date().toLocaleDateString('en-CA'); // AAAA-MM-JJ, date locale de l'utilisateur
 
-const modesPaiement = [
+const MODES_PAIEMENT_BASE = [
     'Virement bancaire',
     'Carte bancaire',
     'Chèque',
@@ -412,6 +414,8 @@ function ModalAjouterPJ({ facture, onClose, onUpload }) {
 }
 
 function FormulaireFactureTiers({ facture, tiers, entreprise_id, onSave, onCancel }) {
+  const banques = useBanques(); // plusieurs banques : une ligne « Dépenses / Recettes Banque n°N – … » par compte
+  const modesPaiement = useModesPaiement(MODES_PAIEMENT_BASE);
   const [enCours, setEnCours] = useState(false);
   const [form, setForm] = useState({
     tiers_id: facture?.tiers_id || '',
@@ -584,7 +588,7 @@ function FormulaireFactureTiers({ facture, tiers, entreprise_id, onSave, onCance
               onChange={e => setForm({ ...form, depense: e.target.value })}>
               <option value="">Sélectionner</option>
               {[
-                'Dépenses banque',
+                ...(banques.length ? banques.map(b => `Dépenses ${b.mode_paiement}`) : ['Dépenses banque']),
                 'Dépenses caisse',
                 'Dépenses Mvola',
                 'Dépenses Orange money',
@@ -603,7 +607,7 @@ function FormulaireFactureTiers({ facture, tiers, entreprise_id, onSave, onCance
               onChange={e => setForm({ ...form, recette: e.target.value })}>
               <option value="">Sélectionner</option>
               {[
-                'Recettes banque',
+                ...(banques.length ? banques.map(b => `Recettes ${b.mode_paiement}`) : ['Recettes banque']),
                 'Recette caisse',
                 'Recette Mvola',
                 'Recette Orange money',
@@ -731,6 +735,7 @@ function FormulaireFactureTiers({ facture, tiers, entreprise_id, onSave, onCance
 
 
 export default function FacturesTiers() {
+  const modesPaiement = useModesPaiement(MODES_PAIEMENT_BASE);
   const { enCours: envoiEnCours, soumettre } = useSoumission();
   const { entreprise } = useAuth();
   const [factures, setFactures] = useState([]);
@@ -739,6 +744,8 @@ export default function FacturesTiers() {
   const [filtreStatut, setFiltreStatut] = useState('TOUS');
   const [filtreTiers, setFiltreTiers] = useState('');
   const [recherche, setRecherche] = useState('');
+  const [dateDebut, setDateDebut] = useState('');
+  const [dateFin, setDateFin] = useState('');
   const [page, setPage] = useState(1);
   const parPage = 20;
   const [modalOuvert, setModalOuvert] = useState(null);
@@ -870,13 +877,27 @@ export default function FacturesTiers() {
   }
 }
 
+  async function exporterExcel() {
+    const operations = facturesFiltrees.map(f => ({ 'N° Facture': f.numero || '', 'Tiers': f.tiers || '', 'Date facture': f.date_facture ? new Date(f.date_facture).toLocaleDateString('fr-FR') : '', 'Date échéance': f.date_limite ? new Date(f.date_limite).toLocaleDateString('fr-FR') : '', 'Montant (Ar)': f.montant || 0, 'Montant payé (Ar)': f.montant_paye || 0, 'Reste (Ar)': Math.max(0, (Number(f.montant) || 0) - (Number(f.montant_paye) || 0)), 'Statut': f.statut || '', 'Mode paiement': f.mode_paiement || '', 'Date paiement': f.date_paiement ? new Date(f.date_paiement).toLocaleDateString('fr-FR') : '' }));
+    try {
+      const nb = await exporterDoubleEcriture({
+        entrepriseId: entreprise.id, type: 'tiers', dateDebut, dateFin, tiers: filtreTiers,
+        libelleTiers: filtreTiers, operations, nomFichier: 'Operations_tiers',
+      });
+      toast.success(`Export Excel téléchargé (${nb} écritures) !`);
+    } catch (err) {
+      toast.error(`Export impossible : ${err.message}`);
+    }
+  }
+
   const facturesFiltrees = factures.filter(f => {
     const matchStatut = filtreStatut === 'TOUS' || f.statut === filtreStatut;
     const matchTiers = !filtreTiers || f.tiers === filtreTiers;
+    const matchPeriode = dansPeriode(f.date_facture, dateDebut, dateFin);
     const matchRecherche = !recherche ||
       f.tiers?.toLowerCase().includes(recherche.toLowerCase()) ||
       f.numero?.toLowerCase().includes(recherche.toLowerCase());
-    return matchStatut && matchTiers && matchRecherche;
+    return matchStatut && matchTiers && matchPeriode && matchRecherche;
   });
 
   const totalPages = Math.ceil(facturesFiltrees.length / parPage);
@@ -1044,6 +1065,8 @@ export default function FacturesTiers() {
               {tiers.map(t => <option key={t.id} value={t.nom}>{t.nom}</option>)}
             </select>
           </div>
+          <ChampsPeriode dateDebut={dateDebut} dateFin={dateFin} setDateDebut={setDateDebut} setDateFin={setDateFin} styles={styles} setPage={setPage} />
+          <button style={{ ...styles.boutonSecondaire, color: '#2e7d32', borderColor: '#2e7d32' }} onClick={exporterExcel}>📊 Excel</button>
         </div>
         <div style={{ display: 'flex', gap: '8px', marginTop: '15px', flexWrap: 'wrap' }}>
           {statuts.map(s => {
