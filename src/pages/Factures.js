@@ -10,6 +10,7 @@ import ModalClassementFacture from '../components/ModalClassementFacture';
 import { BlocTotauxFacture, estVenteDeBiens, useArticlesStock, SelecteurArticleLigne } from './factureClientCommun';
 import FormulaireFactureClient from '../components/FormulaireFactureClient';
 import AnneeConcernee from '../components/AnneeConcernee';
+import { useAvertirAvantQuitter } from '../utils/avertirAvantQuitter';
 import { pdfEnCours, avancementPdf } from '../utils/pdfEnCours';
 
 // ré-exportés : d'autres pages (proformas…) les importent depuis ce fichier
@@ -608,6 +609,7 @@ export default function Factures() {
   const [recherche, setRecherche] = useState('');
   const [modalOuvert, setModalOuvert] = useState(null);
   const [suiviMasse, setSuiviMasse] = useState(null); // avancement de la création en masse
+  useAvertirAvantQuitter(!!suiviMasse); // le navigateur demande confirmation avant de quitter pendant le traitement
   const [factureSelectionnee, setFactureSelectionnee] = useState(null);
   const [selection, setSelection] = useState([]);
   const [lignesFactureSelectionnee, setLignesFactureSelectionnee] = useState([]);
@@ -1318,7 +1320,7 @@ function exporterCSV() {
             <div style={{ background: '#2e7d32', height: '100%', width: `${suiviMasse.total > 0 ? Math.min(100, Math.round(((suiviMasse.traitees || 0) / suiviMasse.total) * 100)) : 3}%`, transition: 'width 0.4s' }} />
           </div>
           <div style={{ marginTop: '6px', fontSize: '12px' }}>
-            Tu peux continuer à travailler, mais ne ferme pas la page pour voir le bilan. {suiviMasse.erreurs > 0 ? `⚠️ ${suiviMasse.erreurs} erreur(s) pour l'instant.` : ''}
+            Le traitement continue sur le serveur : ne quitte pas et ne ferme pas cette page, sinon tu ne verras pas le bilan. {suiviMasse.erreurs > 0 ? `⚠️ ${suiviMasse.erreurs} erreur(s) pour l'instant.` : ''}
           </div>
         </div>
       )}
