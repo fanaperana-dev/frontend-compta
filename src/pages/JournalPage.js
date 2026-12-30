@@ -218,7 +218,9 @@ async function sauvegarderSoldesOuverture() {
     ? Number(operations[operations.length - 1].solde_cumul)
     : 0;
 
-  const pg = usePagination(operations);
+  // Affichage : les opérations les plus récentes en haut (le solde cumulé, lui, reste calculé du plus ancien au plus récent)
+  const operationsRecentesDabord = React.useMemo(() => [...operations].reverse(), [operations]);
+  const pg = usePagination(operationsRecentesDabord);
   if (loading) return <div style={{ textAlign: 'center', padding: '50px' }}>Chargement...</div>;
 
   return (
