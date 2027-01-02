@@ -5,7 +5,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const version = (process.env.VERCEL_GIT_COMMIT_SHA || '').slice(0, 12) || String(Date.now());
+const version = (process.env.RAILWAY_GIT_COMMIT_SHA || process.env.VERCEL_GIT_COMMIT_SHA || '').slice(0, 12) || String(Date.now());
 const racine = __dirname; // ce fichier est à la racine du projet front, à côté de package.json
 
 fs.writeFileSync(path.join(racine, 'public', 'version.json'), JSON.stringify({ version }) + '\n');
