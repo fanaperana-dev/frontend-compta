@@ -44,6 +44,7 @@ function Tarif({ valeur, changer }) {
       <div>
         <label style={st.label}>Fixe par mois (Ar)<input style={st.input} type="number" min="0" value={valeur.fixe} onChange={(e) => changer({ ...valeur, fixe: e.target.value })} /></label>
         <label style={{ ...st.label, marginTop: '10px' }}>Écriture à la main en plus (Ar)<input style={st.input} type="number" min="0" value={valeur.ecriture} onChange={(e) => changer({ ...valeur, ecriture: e.target.value })} /></label>
+        <label style={{ ...st.label, marginTop: '10px' }}>Délai de paiement (jours)<input style={st.input} type="number" min="1" max="365" step="1" value={valeur.delai} onChange={(e) => changer({ ...valeur, delai: e.target.value })} /></label>
       </div>
       <Paliers titre="Fichiers lus" unite="fichier" valeur={valeur.fichiers} changer={(fichiers) => changer({ ...valeur, fichiers })} />
       <Paliers titre="Lignes de salaire" unite="salarié" valeur={valeur.salaires} changer={(salaires) => changer({ ...valeur, salaires })} />
@@ -128,10 +129,10 @@ export default function FacturationExpert() {
 
       <div style={st.card}>
         <div style={{ display: 'flex', gap: '12px', alignItems: 'end', flexWrap: 'wrap', marginBottom: '14px' }}>
-          <label style={st.label}>Mois à facturer<input style={{ ...st.input, width: '180px', display: 'block' }} type="month" value={periode} max={moisCourant()} onChange={(e) => e.target.value && setPeriode(e.target.value)} /></label>
+          <label style={st.label}>Facture du mois de<input style={{ ...st.input, width: '180px', display: 'block' }} type="month" value={periode} max={moisCourant()} onChange={(e) => e.target.value && setPeriode(e.target.value)} /></label>
           {apercu && <button style={st.bouton} onClick={exporter}>Télécharger en Excel</button>}
           <span style={{ fontSize: '12px', color: '#666', flex: 1, minWidth: '240px' }}>
-            La facture du mois porte le fixe de ce mois et les quantités du mois précédent, qui ne changent plus. Rien n'est créé tant que tu n'as pas cliqué sur « Créer ».
+            {apercu ? `La facture de ${apercu.libelle} contient le fixe et les quantités de ${apercu.libelle_facturee}.` : 'La facture contient le fixe et les quantités du mois précédent.'} Rien n'est créé tant que tu n'as pas cliqué sur « Créer ».
           </span>
         </div>
         {erreur && <p role="alert" style={{ color: '#c62828' }}>{erreur} <button style={st.bouton} onClick={calculer}>Réessayer</button></p>}
@@ -140,7 +141,7 @@ export default function FacturationExpert() {
           <>
             <div style={{ overflowX: 'auto' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                <thead><tr>{['', 'Cabinet', 'Fixe (Ar)', `Fichiers lus, ${apercu.libelle_quantites}`, 'Lignes de salaire', 'Écritures à la main', 'Total (Ar)', 'État', ''].map((h, i) => <th key={i} style={st.th}>{h}</th>)}</tr></thead>
+                <thead><tr>{['', 'Cabinet', `Fixe de ${apercu.libelle_facturee} (Ar)`, 'Fichiers lus', 'Lignes de salaire', 'Écritures à la main', 'Total (Ar)', 'État', ''].map((h, i) => <th key={i} style={st.th}>{h}</th>)}</tr></thead>
                 <tbody>
                   {apercu.lignes.length === 0 && <tr><td style={{ ...st.td, textAlign: 'center', color: '#888' }} colSpan={9}>Aucun cabinet.</td></tr>}
                   {apercu.lignes.map((l) => (
