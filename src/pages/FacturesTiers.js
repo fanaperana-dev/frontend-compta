@@ -149,13 +149,12 @@ const categoriesTiers = {
     '398 - Pertes de valeur Stocks à l\'extérieur'
   ],
   '40 - Fournisseurs et comptes rattachés': [
-    '401 - Fournisseurs',
-    '402 - Fournisseurs effets à payer',
-    '403 - Fournisseurs d\'immobilisations',
-    '404 - Fournisseurs d\'immobilisations effets à payer',
-    '405 - Fournisseurs factures non parvenues',
-    '408 - Fournisseurs débiteurs',
-    '409 - Fournisseurs'
+    '401 - Fournisseurs de biens et services',
+    '403 - Fournisseurs effets à payer',
+    '404 - Fournisseurs d\'immobilisations',
+    '405 - Fournisseurs d\'immobilisations effets à payer',
+    '408 - Fournisseurs factures non parvenues',
+    '409 - Fournisseurs débiteurs : avances et acomptes, RRR à obtenir, autres créances'
   ],
   '41 - Clients et comptes rattachés': [
     '411 - Clients',
@@ -191,7 +190,6 @@ const categoriesTiers = {
   ],
   '45 - Groupe et Associés': [
     '451 - Opérations Groupe',
-    '452 - Associés - opérations courantes',
     '456 - Associés - opérations sur le capital',
     '457 - Associés - dividendes à payer',
     '458 - Associés - opérations faites en commun'
@@ -248,11 +246,11 @@ const categoriesTiers = {
     '627 - Services bancaires et assimilés'
   ],
   '63 - Impôts, taxes et versements assimilés': [
-    '632 - Autres impôts, taxes et versements assimilés'
+    '635 - Autres impôts et taxes'
   ],
   '64 - Charges de personnel': [
     '644 - Rémunérations des dirigeants',
-    '645 - Charges de sécurité sociale et de prévoyance'
+    '645 - Cotisations aux organismes sociaux'
   ],
   '65 - Autres charges des activités ordinaires': [
     '652 - Pertes sur cessions d\'actifs non courants',
