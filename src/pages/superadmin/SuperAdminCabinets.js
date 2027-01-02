@@ -2,6 +2,8 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { toast } from 'react-toastify';
 import { cabinetAdminService, entrepriseService } from '../../services/api';
 import { menuItems } from '../../components/Navigation';
+import SuperAdminCabinetsExpert from './SuperAdminCabinetsExpert';
+import OngletsSuperAdmin from './OngletsSuperAdmin';
 
 const st = {
   card: { background: 'white', borderRadius: '10px', padding: '20px', boxShadow: '0 2px 8px rgba(0,0,0,0.08)', marginBottom: '20px' },
@@ -15,9 +17,21 @@ const ongletsDisponibles = menuItems.filter((m) => !m.proprietaire);
 const nomOnglet = (path) => (menuItems.find((m) => m.path === path) || {}).label || path;
 const basculerDans = (liste, valeur) => (liste.includes(valeur) ? liste.filter((x) => x !== valeur) : [...liste, valeur]);
 
+// Deux sortes de cabinets : ceux qui suivent des entreprises d'Arivotek, et ceux d'Arivotek Expert, qui tiennent
+// leurs propres entreprises dans l'autre outil (rien à relier ici).
+export default function SuperAdminCabinets() {
+  const [sorte, setSorte] = useState('arivotek');
+  return (
+    <>
+      <OngletsSuperAdmin actif={sorte} choisir={setSorte} onglets={[['arivotek', 'Cabinets reliés à des entreprises Arivotek'], ['expert', 'Cabinets Arivotek Expert']]} />
+      {sorte === 'expert' ? <SuperAdminCabinetsExpert /> : <CabinetsRelies />}
+    </>
+  );
+}
+
 // Superadmin : cabinets, personnes de chaque cabinet, entreprises rattachées, et pour chaque personne
 // les entreprises qu'elle peut ouvrir + les onglets visibles (les mêmes pour toutes ses entreprises).
-export default function SuperAdminCabinets() {
+function CabinetsRelies() {
   const [cabinets, setCabinets] = useState([]);
   const [toutesEntreprises, setToutesEntreprises] = useState([]);
   const [ouvert, setOuvert] = useState(null); // détail du cabinet ouvert

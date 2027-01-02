@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { toast } from 'react-toastify';
 import { abonnementService } from '../../services/api';
+import FacturationExpert from './FacturationExpert';
+import OngletsSuperAdmin from './OngletsSuperAdmin';
 
 const styles = {
   card: { background: 'white', borderRadius: '10px', padding: '20px', boxShadow: '0 2px 8px rgba(0,0,0,0.08)', marginBottom: '20px' },
@@ -16,6 +18,16 @@ const fmt = n => Math.round(Number(n) || 0).toLocaleString('fr-FR');
 const moisCourant = () => new Date().toISOString().slice(0, 7);
 
 export default function SuperAdminAbonnements() {
+  const [sorte, setSorte] = useState('entreprises');
+  return (
+    <>
+      <OngletsSuperAdmin actif={sorte} choisir={setSorte} onglets={[['entreprises', 'Entreprises Arivotek'], ['expert', 'Cabinets Arivotek Expert']]} />
+      {sorte === 'expert' ? <FacturationExpert /> : <AbonnementsEntreprises />}
+    </>
+  );
+}
+
+function AbonnementsEntreprises() {
   const [entreprises, setEntreprises] = useState([]);
   const [config, setConfig] = useState({ entreprise_facturation_id: '', tickets_inclus: 5, prix_ticket_supplementaire: 5000 });
   const [periode, setPeriode] = useState(moisCourant());
