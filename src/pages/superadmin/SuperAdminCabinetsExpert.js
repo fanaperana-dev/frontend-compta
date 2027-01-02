@@ -19,6 +19,31 @@ function etatAcces(a) {
   return new Date(a.provisoire_expire_le) < new Date() ? 'mot de passe provisoire expiré' : `mot de passe provisoire, valable jusqu'au ${jour(a.provisoire_expire_le)}`;
 }
 
+// Comptables et lecteurs du cabinet, affichés à la demande (les admins sont déjà dans la fiche).
+function AutresMembres({ cabinet, enCours, reinitialiser }) {
+  const [membres, setMembres] = useState(null);
+  const [attente, setAttente] = useState(false);
+  const ouvrir = async () => {
+    setAttente(true);
+    try { const r = await cabinetExpertService.listerMembres(cabinet.id); setMembres(r.data.data.filter((m) => m.role !== 'admin' || !m.actif)); }
+    catch (err) { toast.error(messageDe(err)); }
+    finally { setAttente(false); }
+  };
+  if (!membres) return <button style={{ ...st.bouton, marginRight: '8px' }} disabled={attente} onClick={ouvrir}>{attente ? 'Chargement…' : 'Voir les autres membres'}</button>;
+  return (
+    <div>
+      {membres.length === 0 && <p style={{ color: '#888', fontSize: '13px', margin: '8px 0' }}>Aucun autre membre.</p>}
+      {membres.map((m) => (
+        <div key={m.id} style={{ borderTop: '1px solid #eee', padding: '8px 0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', flexWrap: 'wrap', fontSize: '13px' }}>
+          <div><strong>{m.nom}</strong> · {m.courriel}<div style={{ color: '#666', fontSize: '12px' }}>{m.role}{!m.actif && ', suspendu par son cabinet'}</div></div>
+          {cabinet.actif && m.actif && <button style={st.bouton} disabled={enCours} onClick={() => reinitialiser(cabinet, m)}>🔑 Réinitialiser</button>}
+        </div>
+      ))}
+      <button style={{ ...st.bouton, marginRight: '8px' }} onClick={() => setMembres(null)}>Masquer</button>
+    </div>
+  );
+}
+
 // Superadmin : cabinets d'Arivotek Expert. On crée le cabinet et l'accès de son responsable ; le cabinet crée ensuite
 // lui-même ses entreprises et ses autres membres dans Arivotek Expert.
 export default function SuperAdminCabinetsExpert() {
@@ -53,9 +78,12 @@ export default function SuperAdminCabinetsExpert() {
     setAcces(null);
     setEnvoye(data.acces);
   });
-  const reinitialiser = (c, a) => {
-    if (window.confirm(`Envoyer un nouveau mot de passe provisoire à ${a.nom} (${a.courriel}) ? Son mot de passe actuel ne marchera plus, dans tous ses cabinets.`)) envoyerAcces(c.id, { nom: a.nom, email: a.courriel });
-  };
+  const confirmer = (m) => window.confirm(`Envoyer un nouveau mot de passe provisoire à ${m.nom} (${m.courriel}) ? Son mot de passe actuel ne marchera plus, dans tous ses cabinets.`);
+  const reinitialiser = (c, a) => { if (confirmer(a)) envoyerAcces(c.id, { nom: a.nom, email: a.courriel }); };
+  const reinitialiserMembre = (c, m) => { if (confirmer(m)) lancer(async () => {
+    const { data } = await cabinetExpertService.reinitialiserMembre(c.id, m.id);
+    setEnvoye(data.acces);
+  }); };
   const basculer = (c) => {
     if (!window.confirm(c.actif ? `Suspendre ${c.nom} ? Plus personne du cabinet ne pourra ouvrir ses données. Rien n'est effacé.` : `Réactiver ${c.nom} ?`)) return;
     lancer(() => cabinetExpertService.modifier(c.id, { actif: !c.actif }));
@@ -121,9 +149,10 @@ export default function SuperAdminCabinetsExpert() {
           {c.admins.map((a) => (
             <div key={a.courriel} style={{ borderTop: '1px solid #eee', padding: '8px 0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', flexWrap: 'wrap', fontSize: '13px' }}>
               <div><strong>{a.nom}</strong> · {a.courriel}<div style={{ color: '#666', fontSize: '12px' }}>{etatAcces(a)}</div></div>
-              {c.actif && <button style={st.bouton} disabled={enCours} onClick={() => reinitialiser(c, a)}>🔑 Nouveau mot de passe</button>}
+              {c.actif && <button style={st.bouton} disabled={enCours} onClick={() => reinitialiser(c, a)}>🔑 Réinitialiser</button>}
             </div>
           ))}
+          <AutresMembres cabinet={c} enCours={enCours} reinitialiser={reinitialiserMembre} />
           {c.actif && acces?.id !== c.id && <button style={st.bouton} onClick={() => setAcces({ id: c.id, nom: '', email: '' })}>Donner un accès</button>}
           {acces?.id === c.id && (
             <form onSubmit={(e) => { e.preventDefault(); envoyerAcces(c.id, { nom: acces.nom, email: acces.email }); }} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '10px', alignItems: 'end', marginTop: '8px' }}>
