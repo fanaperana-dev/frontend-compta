@@ -489,3 +489,16 @@ export const cabinetAdminService = {
 };
 
 export default api;
+
+// Super-admin : cabinets d'Arivotek Expert (autre outil), leurs accès, leurs quantités et leur facturation
+export const cabinetExpertService = {
+  lister: () => api.get('/cabinets-expert'),
+  creer: (data) => api.post('/cabinets-expert', data),
+  modifier: (id, data) => api.put(`/cabinets-expert/${id}`, data),
+  donnerAcces: (id, data) => api.post(`/cabinets-expert/${id}/acces`, data),
+  lireTarif: () => api.get('/cabinets-expert/facturation/tarif'),
+  enregistrerTarif: (tarif) => api.put('/cabinets-expert/facturation/tarif', { tarif }),
+  modifierFacturation: (id, data) => api.put(`/cabinets-expert/${id}/facturation`, data),
+  apercu: (periode) => api.get('/cabinets-expert/facturation/apercu', { params: { periode } }),
+  generer: (data) => api.post('/cabinets-expert/facturation/generer', data)
+};
